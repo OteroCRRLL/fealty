@@ -28,6 +28,11 @@ ENDPOINT_COSTS: dict[str, int] = {
     "comments.list": 1,
 }
 
+# Public data read with the API key instead of the login: Google wants a much wider
+# permission (edit and delete) to read comments through the login.
+KEY_ENDPOINTS = frozenset({"commentThreads.list", "comments.list"})
+REASON_NO_API_KEY = "noApiKey"
+
 _QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"}
 
 
@@ -43,8 +48,15 @@ class QuotaExhaustedError(YouTubeApiError):
 
 
 class YouTubeClient:
-    def __init__(self, http: httpx.Client, credentials: Credentials, quota: QuotaTracker) -> None:
+    def __init__(
+        self,
+        http: httpx.Client,
+        credentials: Credentials,
+        quota: QuotaTracker,
+        api_key: str = "",
+    ) -> None:
         self._http = http
+        self._api_key = api_key
         self._credentials = credentials
         self._quota = quota
         self.units_spent = 0  # Since this client was created; used to cost sync runs.
@@ -52,6 +64,8 @@ class YouTubeClient:
     def get(self, endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
         """Call ``GET /<resource>`` for an endpoint name like ``subscriptions.list``."""
         cost = ENDPOINT_COSTS[endpoint]
+        if endpoint in KEY_ENDPOINTS and not self._api_key:
+            raise YouTubeApiError(0, REASON_NO_API_KEY, f"{endpoint} needs MYTUBE_GOOGLE__API_KEY")
         path = endpoint.split(".")[0]
         resp = self._call(endpoint, path, params, cost, force_refresh=False)
         if resp.status_code == 401:
@@ -81,14 +95,15 @@ class YouTubeClient:
         self, endpoint: str, path: str, params: dict[str, Any], cost: int, *, force_refresh: bool
     ) -> httpx.Response:
         self._quota.check(cost)
-        token = self._credentials.access_token(force_refresh=force_refresh)
+        if endpoint in KEY_ENDPOINTS:
+            # In a header, not the URL, so the key never shows up in logs.
+            headers = {"X-Goog-Api-Key": self._api_key}
+        else:
+            token = self._credentials.access_token(force_refresh=force_refresh)
+            headers = {"Authorization": f"Bearer {token}"}
         start = time.perf_counter()
         try:
-            resp = self._http.get(
-                f"{API_BASE}/{path}",
-                params=params,
-                headers={"Authorization": f"Bearer {token}"},
-            )
+            resp = self._http.get(f"{API_BASE}/{path}", params=params, headers=headers)
         finally:
             # Google charges failed requests too, so always record the cost.
             self._quota.record(endpoint, cost)

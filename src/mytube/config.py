@@ -51,6 +51,9 @@ class GoogleSettings(BaseModel):
     client_secret: SecretStr = SecretStr("")
     # Fernet key used to encrypt the stored refresh token.
     token_key: SecretStr = SecretStr("")
+    # Optional API key, only for public data the login's read-only permission can't read:
+    # comments. Without it the video page just says comments need it.
+    api_key: SecretStr = SecretStr("")
     redirect_path: str = "/auth/callback"
     # While the OAuth app is in "Testing" mode, Google expires the login after 7 days; the
     # sidebar shows how many are left. 0 = the app is published (no expiry).

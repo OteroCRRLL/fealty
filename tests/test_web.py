@@ -472,3 +472,53 @@ def test_channel_filter_from_query(client: TestClient, router: respx.Router) -> 
     # A malformed channel id is ignored.
     bad = client.get("/feed/new?session=tab-other123&channel=x%20y").text
     assert bad.count('<article class="card') == 5
+
+
+def test_watch_page_live_stats_and_comments_need_a_key(
+    client: TestClient, router: respx.Router
+) -> None:
+    _connect_with_videos(client, router)
+    page = client.get("/watch/a0").text
+    assert 'id="comments"' in page
+    fakes.mock_videos(router, [fakes.video_item("a0", views=5000, likes=321, comments=45)])
+    assert client.get("/watch/a0/stats").json() == {
+        "views": "5K views",
+        "likes": "321",
+        "comments": "45",
+    }
+    # Saved: the page now shows the likes without waiting for the API.
+    assert '♥ <span id="stat-likes">321</span>' in client.get("/watch/a0").text
+    # No API key in .env: a hint instead of an error, and no API call.
+    assert "need a Google API key" in client.get("/watch/a0/comments").text
+    assert client.get("/watch/unknown/comments").status_code == 404
+    assert client.get("/watch/a0/comments?page=bad%20token").status_code == 400
+
+
+def test_watch_comments_with_api_key(
+    google_settings: Settings, http: httpx.Client, router: respx.Router, clock: FakeClock
+) -> None:
+    google_settings.google.api_key = SecretStr("KEY")
+    router.get(fakes.PLAYLIST_ITEMS_URL, name="playlists").mock(
+        return_value=httpx.Response(200, json={"items": []})
+    )
+    app = create_app(google_settings, http=http, clock=clock, start_scheduler=False)
+    with TestClient(app, follow_redirects=False) as client:
+        _connect_with_videos(client, router)
+        threads = router.get(fakes.COMMENT_THREADS_URL)
+        threads.mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "items": [
+                        fakes.comment_thread(fakes.comment("c1", "Great <b>video</b>", likes=3), 7)
+                    ],
+                    "nextPageToken": "P2",
+                },
+            )
+        )
+        html = client.get("/watch/a0/comments?order=time").text
+        assert "Great &lt;b&gt;video&lt;/b&gt;" in html  # comment text is escaped
+        assert 'data-page="P2"' in html
+        assert 'data-parent="c1"' in html  # 7 replies, none included: load on demand
+        threads.mock(return_value=fakes.api_error(403, "commentsDisabled"))
+        assert "turned off" in client.get("/watch/a0/comments").text

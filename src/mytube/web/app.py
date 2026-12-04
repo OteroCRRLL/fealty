@@ -61,7 +61,12 @@ from mytube.sync import (
     SyncService,
     scheduler_loop,
 )
-from mytube.youtube import QuotaExhaustedError, YouTubeApiError, YouTubeClient
+from mytube.youtube import (
+    REASON_NO_API_KEY,
+    QuotaExhaustedError,
+    YouTubeApiError,
+    YouTubeClient,
+)
 
 log = logging.getLogger(__name__)
 
@@ -136,7 +141,7 @@ def _build_google(
         return None, "bad_key"
     oauth = GoogleOAuth(settings.google, settings.oauth_redirect_uri, http)
     credentials = Credentials(oauth, store)
-    youtube = YouTubeClient(http, credentials, quota)
+    youtube = YouTubeClient(http, credentials, quota, settings.google.api_key.get_secret_value())
     sync = SyncService(sessions, youtube, RssClient(http), settings.sync, clock, guests)
     return GoogleServices(oauth, store, credentials, youtube, sync), None
 
@@ -498,6 +503,10 @@ def create_app(
             except YouTubeApiError as exc:
                 if exc.reason == REASON_DISABLED:
                     context["problem"] = "Comments are turned off for this video."
+                elif exc.reason == REASON_NO_API_KEY:
+                    context["problem"] = (
+                        "Comments need a Google API key: see docs/setup-google.md, step 7."
+                    )
                 else:
                     log.warning("comments failed", extra={"video_id": video_id, "error": str(exc)})
                     context["problem"] = "Couldn't load the comments."

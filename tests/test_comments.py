@@ -12,7 +12,7 @@ from mytube.config import CommentSettings, QuotaSettings, Settings
 from mytube.google_auth import Credentials, GoogleOAuth, TokenStore
 from mytube.models import Channel, Video
 from mytube.quota import QuotaTracker
-from mytube.youtube import YouTubeApiError, YouTubeClient
+from mytube.youtube import REASON_NO_API_KEY, YouTubeApiError, YouTubeClient
 from tests import fakes
 from tests.conftest import FakeClock
 
@@ -30,7 +30,7 @@ def service(
     store.save("refresh-1", "s")
     oauth = GoogleOAuth(google_settings.google, google_settings.oauth_redirect_uri, http)
     quota = QuotaTracker(sessions, QuotaSettings(daily_budget=100), clock)
-    yt = YouTubeClient(http, Credentials(oauth, store), quota)
+    yt = YouTubeClient(http, Credentials(oauth, store), quota, api_key="KEY")
     return CommentService(yt, sessions, CommentSettings(page_size=2), clock)
 
 
@@ -118,3 +118,43 @@ def test_refresh_stats_saves_current_numbers(
         row = s.get(Video, "vid1")
         assert row is not None
         assert (row.view_count, row.like_count, row.comment_count) == (900, 80, 7)
+
+
+def test_comments_use_the_api_key_in_a_header(
+    google_settings: Settings,
+    sessions: sessionmaker[Session],
+    http: httpx.Client,
+    router: respx.Router,
+    clock: FakeClock,
+) -> None:
+    store = TokenStore(sessions, Fernet.generate_key().decode(), clock)
+    oauth = GoogleOAuth(google_settings.google, google_settings.oauth_redirect_uri, http)
+    quota = QuotaTracker(sessions, QuotaSettings(daily_budget=100), clock)
+    yt = YouTubeClient(http, Credentials(oauth, store), quota, api_key="KEY123")
+    route = router.get(fakes.COMMENT_THREADS_URL).mock(
+        return_value=httpx.Response(200, json={"items": []})
+    )
+    CommentService(yt, sessions, CommentSettings(), clock).threads("vid1", None, "relevance", None)
+    request = route.calls.last.request
+    assert request.headers["X-Goog-Api-Key"] == "KEY123"
+    assert "Authorization" not in request.headers  # no login needed (none was stored)
+    assert "KEY123" not in str(request.url)  # never in the URL, so never in a log
+    assert quota.used_today() == 1
+
+
+def test_comments_without_api_key_call_nothing(
+    google_settings: Settings,
+    sessions: sessionmaker[Session],
+    http: httpx.Client,
+    router: respx.Router,
+    clock: FakeClock,
+) -> None:
+    store = TokenStore(sessions, Fernet.generate_key().decode(), clock)
+    oauth = GoogleOAuth(google_settings.google, google_settings.oauth_redirect_uri, http)
+    quota = QuotaTracker(sessions, QuotaSettings(daily_budget=100), clock)
+    yt = YouTubeClient(http, Credentials(oauth, store), quota)
+    route = router.get(fakes.COMMENT_THREADS_URL)
+    with pytest.raises(YouTubeApiError) as exc:
+        CommentService(yt, sessions, CommentSettings(), clock).threads("v", None, "relevance", None)
+    assert exc.value.reason == REASON_NO_API_KEY
+    assert not route.called
