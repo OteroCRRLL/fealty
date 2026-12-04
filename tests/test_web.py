@@ -522,3 +522,13 @@ def test_watch_comments_with_api_key(
         assert 'data-parent="c1"' in html  # 7 replies, none included: load on demand
         threads.mock(return_value=fakes.api_error(403, "commentsDisabled"))
         assert "turned off" in client.get("/watch/a0/comments").text
+
+
+def test_shelves_are_below_the_feed(client: TestClient, router: respx.Router) -> None:
+    """Owner: "Continue watching" and "Watch later" go below the feed, not above it."""
+    _connect_with_videos(client, router)
+    client.post("/videos/a0/state", data={"action": "later", "next": "/"})
+    client.post("/watch/a1/progress", data={"position": "60", "duration": "630"})
+    page = client.get("/").text
+    feed_at = page.index('id="feed"')
+    assert feed_at < page.index("<h2>Continue watching</h2>") < page.index("<h2>Watch later</h2>")

@@ -35,17 +35,17 @@
 {% block body %}
   <main>
     {% if connected %}
-      {% if watch_later %}
-        <section class="shelf">
-          <h2>Watch later</h2>
-          <div class="row">{% for item in watch_later %}{% include "shelf_card.html" %}{% endfor %}</div>
-        </section>
-      {% endif %}
       <div id="feed" class="grid" aria-live="polite"><p class="muted">Loading…</p></div>
       {% if continue_watching %}
         <section class="shelf shelf-bottom">
           <h2>Continue watching</h2>
           <div class="row">{% for item in continue_watching %}{% include "shelf_card.html" %}{% endfor %}</div>
+        </section>
+      {% endif %}
+      {% if watch_later %}
+        <section class="shelf shelf-bottom">
+          <h2>Watch later</h2>
+          <div class="row">{% for item in watch_later %}{% include "shelf_card.html" %}{% endfor %}</div>
         </section>
       {% endif %}
     {% else %}
