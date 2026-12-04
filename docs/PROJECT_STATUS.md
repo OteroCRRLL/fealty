@@ -4,7 +4,7 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): code done and first real download measured (spike 2 in `docs/spikes.md`), waiting for the owner's approval. Branch `phase-2-catalogs`.
+**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed) in progress on branch `phase-3-feed`.
 
 Real-world numbers from the owner's account: 35 subscriptions synced in ~0.4 s for 1 quota unit; a new subscription appeared after a manual sync (+1). Unsubscribe (-1) is covered by automated tests; the owner chose not to test it manually. OAuth app is in **Testing** mode (owner added as test user), because publishing requires a home page and a privacy policy URL, so a weekly re-login is expected.
 
