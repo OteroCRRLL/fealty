@@ -9,7 +9,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
@@ -42,7 +42,7 @@ from mytube.google_auth import (
 )
 from mytube.guests import GuestService
 from mytube.library import LibraryService, UnknownVideoError
-from mytube.models import DEFAULT_USER_ID, Subscription, Video
+from mytube.models import DEFAULT_USER_ID, Channel, Subscription, Video
 from mytube.quota import QuotaBudgetExceededError, QuotaTracker
 from mytube.sync import (
     KIND_CATALOG,
@@ -82,6 +82,15 @@ NOTICES: dict[str, tuple[str, str]] = {
     "unknown_channel": ("bad", "Unknown channel."),
     "quota": ("bad", "Daily API quota reached. It resets at midnight Pacific Time."),
 }
+
+
+@dataclass(frozen=True)
+class SidebarChannel:
+    channel_id: str
+    title: str
+    thumbnail_url: str | None
+    has_new: bool  # uploads in the last [feed] fresh_days
+    boosted: bool
 
 
 @dataclass
@@ -145,6 +154,54 @@ def create_app(
     templates.env.filters["ago"] = lambda value: format_ago(value, clock())
     templates.env.filters["views"] = format_views
     templates.env.filters["names"] = format_names
+
+    def sidebar() -> dict[str, object]:
+        """Data for the sidebar on every page: channels, quota, sync and Google login."""
+        now = clock()
+        fresh_cut = now - timedelta(days=settings.feed.fresh_days)
+        latest = func.max(Video.published_at)
+        with sessions() as s:
+            rows = s.execute(
+                select(Channel.id, Channel.title, Channel.thumbnail_url, latest)
+                .join(Subscription, Subscription.channel_id == Channel.id)
+                .outerjoin(
+                    Video,
+                    (Video.channel_id == Channel.id)
+                    & Video.available.is_(True)
+                    & (Video.live_content == "none"),
+                )
+                .where(Subscription.user_id == DEFAULT_USER_ID, Subscription.active.is_(True))
+                .group_by(Channel.id)
+            ).all()
+        boosted = feed.boosted_channels()
+        channels = sorted(
+            (
+                SidebarChannel(cid, title, thumb, bool(last and last >= fresh_cut), cid in boosted)
+                for cid, title, thumb, last in rows
+            ),
+            # Channels with something new first, then alphabetical.
+            key=lambda c: (not c.has_new, c.title.lower()),
+        )
+        conn = google.store.status() if google else None
+        renew_days = None
+        token_days = settings.google.testing_token_days
+        if conn and conn.connected and conn.connected_since and token_days:
+            left = conn.connected_since + timedelta(days=token_days) - now
+            renew_days = max(left.total_seconds() / 86400, 0)
+        runs = [google.sync.last_run(k) for k in (KIND_RSS, KIND_SUBSCRIPTIONS)] if google else []
+        finished = [r.finished_at for r in runs if r and r.finished_at]
+        return {
+            "channels": channels,
+            "quota_used": quota.used_today(),
+            "quota_budget": quota.budget,
+            "last_sync": max(finished) if finished else None,
+            "google_problem": google_problem,
+            "needs_reconnect": bool(conn and conn.needs_reconnect),
+            "connected": bool(conn and conn.connected),
+            "renew_days": renew_days,
+        }
+
+    templates.env.globals["sidebar"] = sidebar
     library = LibraryService(sessions, settings.player, clock)
     feed = FeedService(
         sessions,
@@ -300,9 +357,13 @@ def create_app(
 
     @app.get("/feed/current", response_class=HTMLResponse)
     def feed_current(
-        request: Request, session: str = "", duration: str = "", new_only: str = ""
+        request: Request,
+        session: str = "",
+        duration: str = "",
+        new_only: str = "",
+        channel: str = "",
     ) -> HTMLResponse:
-        filters = SessionFilters.parse(duration, new_only)
+        filters = SessionFilters.parse(duration, new_only, channel)
         return render_feed(request, lambda: feed.current(session, filters))
 
     @app.get("/feed/new", response_class=HTMLResponse)
@@ -311,10 +372,11 @@ def create_app(
         session: str = "",
         duration: str = "",
         new_only: str = "",
+        channel: str = "",
         release: str = "",
     ) -> HTMLResponse:
         """A new feed. ``release`` = the feed on screen, when leaving it by a filter change."""
-        filters = SessionFilters.parse(duration, new_only)
+        filters = SessionFilters.parse(duration, new_only, channel)
         return render_feed(request, lambda: feed.refresh(session, filters, release or None))
 
     @app.get("/feed/view", response_class=HTMLResponse)
@@ -329,10 +391,11 @@ def create_app(
         video_id: Annotated[str, Form()] = "",
         duration: Annotated[str, Form()] = "",
         new_only: Annotated[str, Form()] = "",
+        channel: Annotated[str, Form()] = "",
     ) -> Response:
         try:
             card = feed.open_video(
-                session, feed_id, video_id, SessionFilters.parse(duration, new_only)
+                session, feed_id, video_id, SessionFilters.parse(duration, new_only, channel)
             )
         except InvalidSessionError, FeedNotFoundError:
             return Response(status_code=400)
@@ -349,6 +412,7 @@ def create_app(
         action: Annotated[str, Form()] = "",
         duration: Annotated[str, Form()] = "",
         new_only: Annotated[str, Form()] = "",
+        channel: Annotated[str, Form()] = "",
     ) -> Response:
         """Buttons on a feed card. Watched/hide replace the card; later just saves it."""
         try:
@@ -367,7 +431,10 @@ def create_app(
             else:
                 return Response(status_code=400)
             card = feed.replace_video(
-                session, feed_id, video_id, filters=SessionFilters.parse(duration, new_only)
+                session,
+                feed_id,
+                video_id,
+                filters=SessionFilters.parse(duration, new_only, channel),
             )
         except InvalidSessionError, FeedNotFoundError, UnknownVideoError:
             return Response(status_code=400)

@@ -447,3 +447,28 @@ def test_filter_change_releases_the_feed_on_screen(
     assert again.count('<article class="card') == 5
     assert "seen everything" not in again
     assert client.get("/feed/new?session=tab-12345678&release=not-a-feed").status_code == 200
+
+
+def test_sidebar_on_every_page(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)
+    for path in ("/", "/library", "/settings", "/status"):
+        page = client.get(path).text
+        assert 'class="sidebar"' in page, path
+        assert f'class="side-link" href="{path}" title=' in page, path
+        assert 'data-channel="UC1"' in page, path  # the channel list
+        assert "Quota" in page, path
+    # The filters are only on the feed page.
+    assert 'id="filters"' in client.get("/").text
+    assert 'id="filters"' not in client.get("/library").text
+
+
+def test_channel_filter_from_query(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)  # 5 videos, all of channel UC1
+    one = client.get("/feed/new?session=tab-12345678&channel=UC1").text
+    assert one.count('<article class="card') == 5
+    two = client.get("/feed/new?session=tab-87654321&channel=UC2").text
+    assert '<article class="card' not in two
+    assert "Nothing left for these filters" in two
+    # A malformed channel id is ignored.
+    bad = client.get("/feed/new?session=tab-other123&channel=x%20y").text
+    assert bad.count('<article class="card') == 5

@@ -52,6 +52,9 @@ class GoogleSettings(BaseModel):
     # Fernet key used to encrypt the stored refresh token.
     token_key: SecretStr = SecretStr("")
     redirect_path: str = "/auth/callback"
+    # While the OAuth app is in "Testing" mode, Google expires the login after 7 days; the
+    # sidebar shows how many are left. 0 = the app is published (no expiry).
+    testing_token_days: int = Field(default=7, ge=0)
 
     @property
     def is_configured(self) -> bool:

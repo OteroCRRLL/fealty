@@ -11,6 +11,27 @@
       <button id="refresh" type="button" class="btn primary">Refresh</button>
     {% endif %}
 {% endblock %}
+{% block sidebar_filters %}
+  {% if connected %}
+    <form id="filters" class="side-section filters" title="Only for this tab; a change gives a new feed">
+      <h3 class="side-title"><span class="label">Filters</span></h3>
+      <label class="field"><span>Length</span>
+        <select name="duration">
+          <option value="any">Any</option>
+          <option value="short">Short (under {{ filter_settings.short_max_minutes }} min)</option>
+          <option value="medium">Medium ({{ filter_settings.short_max_minutes }}–{{ filter_settings.long_min_minutes }} min)</option>
+          <option value="long">Long (over {{ filter_settings.long_min_minutes }} min)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="new_only" value="1"> Only new (last {{ fresh_days | round | int }} days)</label>
+      <div id="channel-filter" class="chip" hidden>
+        <span>Channel: <strong id="channel-filter-name"></strong></span>
+        <button type="button" id="channel-filter-clear" class="link" aria-label="All channels">✕</button>
+      </div>
+      <button type="button" id="clear-filters" hidden>Clear filters</button>
+    </form>
+  {% endif %}
+{% endblock %}
 {% block body %}
   <main>
     {% if connected %}
@@ -20,18 +41,6 @@
           <div class="row">{% for item in watch_later %}{% include "shelf_card.html" %}{% endfor %}</div>
         </section>
       {% endif %}
-      <form id="filters" class="filters" title="Only for this tab; a change gives a new feed">
-        <label>Length
-          <select name="duration">
-            <option value="any">Any</option>
-            <option value="short">Short (under {{ filter_settings.short_max_minutes }} min)</option>
-            <option value="medium">Medium ({{ filter_settings.short_max_minutes }}–{{ filter_settings.long_min_minutes }} min)</option>
-            <option value="long">Long (over {{ filter_settings.long_min_minutes }} min)</option>
-          </select>
-        </label>
-        <label><input type="checkbox" name="new_only" value="1"> Only new (last {{ fresh_days | round | int }} days)</label>
-        <button type="button" id="clear-filters" hidden>Clear filters</button>
-      </form>
       <div id="feed" class="grid" aria-live="polite"><p class="muted">Loading…</p></div>
       {% if continue_watching %}
         <section class="shelf shelf-bottom">
@@ -66,38 +75,63 @@
     const position = document.getElementById("position");
     let meta = { feedId: null, index: 0, total: 0 };
 
-    // Session filters: remembered for this tab only. Changing them gives a new feed.
+    // Session filters: remembered for this tab only. Changing them (length, only new, channel)
+    // gives a new feed, but is not a Refresh: the videos on screen stay available in the
+    // session ("release"). Only a manual Refresh uses them up.
     const FILTERS_KEY = "mytube-filters";
     const filtersForm = document.getElementById("filters");
     const clearFilters = document.getElementById("clear-filters");
+    const channelChip = document.getElementById("channel-filter");
+    function savedFilters() {
+      return JSON.parse(sessionStorage.getItem(FILTERS_KEY) || "{}");
+    }
     function readFilters() {
-      const saved = JSON.parse(sessionStorage.getItem(FILTERS_KEY) || "{}");
-      return { duration: saved.duration || "any", new_only: saved.new_only ? "1" : "" };
+      const saved = savedFilters();
+      return {
+        duration: saved.duration || "any",
+        new_only: saved.new_only ? "1" : "",
+        channel: saved.channel || "",
+      };
     }
     function showFilters() {
       const f = readFilters();
       filtersForm.duration.value = f.duration;
       filtersForm.new_only.checked = f.new_only === "1";
-      const active = f.duration !== "any" || f.new_only === "1";
+      channelChip.hidden = !f.channel;
+      document.getElementById("channel-filter-name").textContent = savedFilters().channel_title || "";
+      document.querySelectorAll(".side-channel").forEach((a) => {
+        if (a.dataset.channel === f.channel) a.setAttribute("aria-current", "true");
+        else a.removeAttribute("aria-current");
+      });
+      const active = f.duration !== "any" || f.new_only === "1" || !!f.channel;
       clearFilters.hidden = !active;
       filtersForm.classList.toggle("active", active);
     }
-    function saveFilters() {
+    function saveFilters(channel = readFilters().channel, channelTitle = savedFilters().channel_title) {
       sessionStorage.setItem(FILTERS_KEY, JSON.stringify({
         duration: filtersForm.duration.value,
         new_only: filtersForm.new_only.checked,
+        channel: channel || "",
+        channel_title: channel ? channelTitle : "",
       }));
       showFilters();
       sessionStorage.removeItem(VIEW_KEY);
-      // Not a Refresh: the videos on screen stay available in this session.
-      load("/feed/new", meta.feedId ? { release: meta.feedId } : {});
+      return load("/feed/new", meta.feedId ? { release: meta.feedId } : {});
     }
-    filtersForm.addEventListener("change", saveFilters);
+    filtersForm.addEventListener("change", () => saveFilters());
     clearFilters.addEventListener("click", () => {
       filtersForm.duration.value = "any";
       filtersForm.new_only.checked = false;
-      saveFilters();
+      saveFilters("", "");
     });
+    document.getElementById("channel-filter-clear").addEventListener("click", () => saveFilters("", ""));
+    // Channels in the sidebar: click = only that channel; click again = all channels.
+    document.querySelectorAll(".side-channel").forEach((a) => a.addEventListener("click", (event) => {
+      event.preventDefault();
+      const same = readFilters().channel === a.dataset.channel;
+      saveFilters(same ? "" : a.dataset.channel, a.dataset.title);
+      window.scrollTo({ top: 0 });
+    }));
     showFilters();
 
     function updateNav() {
@@ -175,10 +209,19 @@
 
     function loadOnScreenFeed() {
       const savedIndex = sessionStorage.getItem(VIEW_KEY);
-      if (savedIndex) load("/feed/view", { index: savedIndex });
-      else load("/feed/current");
+      if (savedIndex) return load("/feed/view", { index: savedIndex });
+      return load("/feed/current");
     }
-    loadOnScreenFeed();
+    // Coming from another page with a channel picked in the sidebar (/?channel=…): show the
+    // feed on screen first, so that switching to the channel releases it like any filter change.
+    const pickedChannel = new URLSearchParams(location.search).get("channel");
+    if (pickedChannel) {
+      history.replaceState(null, "", "/");
+      const link = document.querySelector(`.side-channel[data-channel="${CSS.escape(pickedChannel)}"]`);
+      loadOnScreenFeed().then(() => saveFilters(pickedChannel, link ? link.dataset.title : pickedChannel));
+    } else {
+      loadOnScreenFeed();
+    }
     // Coming back with the browser's Back button may restore a cached page: reload the shelves
     // and the feed so the opened video shows as replaced.
     window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
