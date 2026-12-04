@@ -4,7 +4,7 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): approved 2026-12-04 (fair feed, fresh slots, boost, stable feed with history). Phase 4 (player, watched, veto, watch later, continue watching): approved 2026-12-04 after testing in Brave. Phase 5 (guests): approved 2026-12-04 (with the reaction-channel vote fix, spike 4c). Phase 6 (comfort): approved 2026-12-04. Phase 7 (visual design) in progress on branch `phase-7-design`.
+**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): approved 2026-12-04 (fair feed, fresh slots, boost, stable feed with history). Phase 4 (player, watched, veto, watch later, continue watching): approved 2026-12-04 after testing in Brave. Phase 5 (guests): approved 2026-12-04 (with the reaction-channel vote fix, spike 4c). Phase 6 (comfort): approved 2026-12-04. Phase 7 (visual design): dark theme with the owner's palette, monospace interface, new logo; waiting for the owner's opinion. Branch `phase-7-design`.
 
 Real-world numbers from the owner's account: 35 subscriptions synced in ~0.4 s for 1 quota unit; a new subscription appeared after a manual sync (+1). Unsubscribe (-1) is covered by automated tests; the owner chose not to test it manually. OAuth app is in **Testing** mode (owner added as test user), because publishing requires a home page and a privacy policy URL, so a weekly re-login is expected.
 
@@ -39,6 +39,7 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 | 2026-12-04 | Settings page stores changes in `data/settings.json`, applied on top of `config.toml`, live, without a restart. The desktop shortcut runs `.venv\Scripts\mytube.exe` directly (not `uv`) and opens Brave. The icon is teal, not YouTube red (their logo is a trademark). |
 | 2026-12-04 | First session filters: length (short/medium/long) and only new. Chosen by the owner from: length, only new, pick channels, no guests. |
 | 2026-12-04 | Changing a session filter doesn't use up the videos on screen (owner's request); only Refresh and opening a video do. |
+| 2026-12-04 | Design: owner's palette (black, violet a bit greyer, lime, ice), monospace interface (Cascadia/Consolas), an original abstract blade emblem as the logo (Razer-like feel, not a copy). |
 | 2026-12-04 | Every commit is pushed to GitHub (standing permission from the owner). |
 | 2026-12-04 | OAuth only, no API key (one fewer secret). Scheduler = small asyncio loop, not APScheduler. |
 
