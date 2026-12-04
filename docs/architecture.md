@@ -1,6 +1,6 @@
 # MyTube — Architecture
 
-Status: **draft, pending approval** (2026-12-04)
+Status: **approved** (2026-12-04)
 
 ## 1. Goal
 
@@ -10,7 +10,8 @@ A personal YouTube front-end with a feed the owner controls:
 - Fair: every subscribed channel gets the same chance, no matter how many videos it has.
 - Considers each channel's **whole catalog**, not just recent uploads; older videos weigh less.
 - **No behavioural learning.** The feed never changes because of what was watched. It only changes through explicit actions: veto, mark as watched, settings.
-- Refreshing gives a genuinely different feed; skipped videos rest for a while but are not banned.
+- Refreshing gives a genuinely different feed; skipped videos are not shown again **during that session**, and are back the next session.
+- Fresh uploads get a boost, without closing the door to the rest of the catalog.
 - Plays videos inside the app, with an "Open in YouTube" fallback.
 - Runs locally on a Windows PC (Brave) now, on a home mini-PC later. **Running cost: 0 €.**
 
@@ -23,7 +24,8 @@ Out of scope for now: Shorts (excluded entirely), live streams (excluded), topic
 | D1 | **Local web app**: a Python server on the PC, used from Brave at `http://localhost` | Only option that is free now *and* moves unchanged to a mini-PC / TV later. Extension or desktop app would lock it to one device. |
 | D2 | **Python 3.14 + FastAPI** | Mature, readable, good test tooling. FastAPI gives a small, typed HTTP server. |
 | D3 | **SQLite** (single file) via **SQLAlchemy 2 + Alembic** migrations | No database server to install or maintain. Migrations let the schema evolve safely (e.g. adding users later). |
-| D4 | **Server-rendered HTML (Jinja2) + HTMX + a little vanilla JS** for the YouTube IFrame Player | Simple frontend with no build step. HTMX gives partial page updates without a JS framework. |
+| D4 | **Server-rendered HTML (Jinja2) + HTMX + a little vanilla JS** for the YouTube IFrame Player | Simple frontend with no build step. HTMX gives partial page updates without a JS framework. Phases 0–6 use a plain, functional look; visual design is its own final phase. |
+| D16 | **Started from a desktop shortcut**, not at Windows startup | Owner's preference. |
 | D5 | **YouTube Data API v3** with an API key + OAuth (read-only scope) | Official, free within quota. OAuth (`youtube.readonly`) is needed to read the owner's subscriptions automatically. |
 | D6 | **RSS feeds** (`/feeds/videos.xml?channel_id=…`) to detect new uploads | Free, no quota cost. API calls are used only for catalog backfill and metadata. |
 | D7 | **Uploads-without-Shorts playlist** (`UULF` + channel id suffix) to fetch long-form videos only | Excludes Shorts *and* live streams in one step. **Unofficial, so it must be verified in Phase 0.** Fallback: `videos.list` duration plus a `/shorts/<id>` redirect check. |
@@ -58,7 +60,7 @@ Brave ──HTTP──> FastAPI app ──> Feed engine ──> SQLite (mytube.d
 - `channel`: id, title, thumbnail, is_subscribed, is_guest, guest_score, guest_sources, guest_banned, uploads_per_month, catalog_synced_at, rss_checked_at.
 - `video`: id, channel_id, title, published_at, duration_s, thumbnail, view_count, embeddable.
 - `video_state`: video_id, watched_at, watched_source (`app`, `manual`), vetoed_at.
-- `impression`: video_id, shown_at, feed_id, clicked (bool). Used for the refresh cooldown.
+- `impression`: video_id, session_id, shown_at, feed_id, clicked (bool). Used for the per-session "don't repeat" rule.
 - `quota_usage`: date, units_used, by_endpoint.
 - `oauth_token`: encrypted refresh token (key in `.env`).
 
@@ -68,8 +70,8 @@ Every row that belongs to a person gets a `user_id` from day one (always 1 for n
 
 Each feed of N videos (default 24) is built like this:
 
-1. **Candidate pool:** all known videos minus watched, vetoed, and those in **cooldown**.
-2. **Slots:** about `guest_share` (default 10%) of the slots go to guests. The rest go to subscriptions.
+1. **Candidate pool:** all known videos minus watched, vetoed, and those already **shown in this session**.
+2. **Slots:** about `guest_share` (default 10%) of the slots go to guests. Up to `fresh_share` (default 30%) go to **fresh videos** (published in the last `fresh_days`, default 7, from subscriptions). The rest are the regular fair draw over subscriptions. If there are fewer fresh videos than fresh slots, the regular draw fills the gap. A fresh video can also win a regular slot.
 3. **Pick a channel first, then a video.** Channels are drawn uniformly at random, without repeats inside a feed while possible. This stops big channels from crowding out small ones.
 4. **Pick a video within the channel**, weighted by age. The age is measured in *that channel's* upload rhythm:
    `age_in_uploads = videos the channel has published since this one`
@@ -77,7 +79,9 @@ Each feed of N videos (default 24) is built like this:
    A channel that uploads 3 times a day makes year-old videos rare. A channel that uploads monthly keeps them alive. `half_life_uploads` is in config and can be overridden per channel later.
 5. **Shuffle** the final list, keeping guests spread out (never at the top, never two in a row).
 
-**Refresh cooldown:** every video shown and not clicked gets an `impression`. It is excluded for `cooldown_hours` (default 72), then comes back with gradually recovering weight. This is not a ban: it just won't show the same thing right after you rejected it.
+**Fresh slots:** fresh videos are drawn channel-first too, so a channel that uploads 5 times a day cannot fill all fresh slots. Newer ones are preferred. Per-channel "boost my new uploads" tuning can come later, if wanted.
+
+**Session memory on refresh:** every video shown gets an `impression` tagged with a `session_id`. Within the same session, shown videos are excluded from later refreshes. A session is one browser tab: the id lives in the tab's `sessionStorage`, so closing the tab starts a fresh session. This is not a ban: next session, everything is eligible again. If a session runs out of candidates, the oldest impressions of that session are released first.
 
 **Watched:** marked automatically when played in-app past `watched_threshold` (default 70%), or manually ("I already saw this"). Can be undone.
 
@@ -95,7 +99,7 @@ Goal: useful, coherent, never invasive.
 - **Presentation:** a labelled card ("Guest · recommended by X and Y") with two actions:
   - "Subscribe on YouTube": opens the channel. Once you subscribe, the next sync turns it into a normal channel.
   - "Not interested": that channel never appears as a guest again.
-- **Limits:** guest share is configurable (0 turns guests off). A guest channel appears at most once per feed. Guests you skip often go into a long cooldown.
+- **Limits:** guest share is configurable (0 turns guests off). A guest channel appears at most once per feed. Guests skipped across many sessions get a lower score.
 - **Honest caveat:** how many good candidates this produces depends on how many of your channels feature or mention others. It is unproven; we will measure it in its phase before tuning.
 
 ## 7. Google login (subscription sync)

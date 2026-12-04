@@ -1,6 +1,6 @@
 # MyTube — Phased plan
 
-Status: **draft, pending approval** (2026-12-04)
+Status: **approved** (2026-12-04)
 
 Each phase ends with something the owner can try, plus a "done" checklist. At the end of every phase, tests and lint must pass (real output shown), and the owner approves before the next phase starts.
 
@@ -9,8 +9,8 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
 - Project skeleton (uv, FastAPI, SQLAlchemy/Alembic, config.toml, .env loading, JSON logging, pytest, ruff).
 - "Hello" page at `http://127.0.0.1:8000` showing app version and config loaded.
 - Technical checks, each written up in `docs/spikes.md` with real results:
-  - Does the `UULF` playlist return long-form videos only (no Shorts, no lives) for 3–5 sample channels?
-  - Is the RSS feed available and does it match the API?
+  - Does the `UULF` playlist return long-form videos only (no Shorts, no lives) for 3–5 sample channels? (Checked through the free RSS feed by `playlist_id`, so no API key is needed yet; Shorts are confirmed with the `/shorts/<id>` URL.)
+  - Is the per-channel RSS feed available, and what does it contain?
 
 **Done when:** the page opens in Brave; `pytest` and `ruff` pass; a log file is written; the spike results are documented.
 
@@ -32,10 +32,10 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
 
 ## Phase 3 — The feed
 
-- Feed page with thumbnails: channel-first fair draw, age weighting by channel rhythm, refresh button with cooldown of skipped videos.
-- Tests that check fairness statistically (big channels don't dominate) and that refresh does not repeat videos.
+- Feed page with thumbnails: channel-first fair draw, age weighting by channel rhythm, fresh-upload slots, refresh button that doesn't repeat within the session.
+- Tests that check fairness statistically (big channels don't dominate), that fresh videos get their share without taking over, and that refresh does not repeat videos within a session.
 
-**Done when:** the feed shows videos from many different channels; refresh gives a clearly different set; skipped videos come back after the cooldown.
+**Done when:** the feed shows videos from many different channels; recent uploads show up noticeably more, but old ones still appear; refresh gives a clearly different set; closing the tab and opening a new one makes everything eligible again.
 
 ## Phase 4 — Player, watched, veto
 
@@ -53,11 +53,18 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
 
 ## Phase 6 — Comfort
 
-- Settings page (feed size, guest share, cooldown, half-life) that writes to the config.
-- Start automatically with Windows.
+- Settings page (feed size, guest share, fresh share and days, half-life) that writes to the config.
+- Desktop shortcut that starts the app and opens it in Brave.
 - First round of session filters, if by then we know what you want.
 
-**Done when:** the settings change the feed without editing files; the app is running after a PC restart.
+**Done when:** the settings change the feed without editing files; double-clicking the desktop shortcut opens the app.
+
+## Phase 7 — Visual design
+
+- Design the look of the app (layout, colours, typography, cards, player view, light/dark), agreed with the owner through mock-ups before building.
+- Apply it to every page without changing behaviour; the existing tests keep passing.
+
+**Done when:** the owner approves the look in Brave on every page.
 
 ## Later (to be planned when we get there)
 
