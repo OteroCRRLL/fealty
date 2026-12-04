@@ -5,7 +5,7 @@
  *   violet  #a64eda  secondary, used lightly: glows, borders, the logo. It is the owner's
  *                    #b029ff with saturation 100% -> 65% ("a bit greyer"). #7824a8 fills buttons,
  *                    #c489e6 is for text links (#a64eda text on black would be only 4.5:1).
- *   lime    #b6db00  rare highlights: NEW, progress, focus, boost star, the logo's core
+ *   lime    #b6db00  rare highlights: NEW, progress, focus, boost star
  *   ice     #e5f0fe  text
  * Contrast (WCAG): text 17.2:1, muted text 7.8:1, links 7.6:1, text on violet buttons 7.0:1.
  * Fonts: monospace (Cascadia, shipped with Windows 11; Consolas otherwise) for the interface;
@@ -98,7 +98,6 @@ header.top .spacer { flex: 1; }
 .logo:hover { text-decoration: none; }
 .logo-mark { width: 30px; height: 30px; filter: drop-shadow(0 0 5px var(--violet-glow)); transition: transform .4s, filter .2s; }
 .logo-mark .blades { fill: var(--violet); }
-.logo-mark .core { fill: var(--lime); }
 .logo:hover .logo-mark { transform: rotate(120deg); filter: drop-shadow(0 0 9px var(--violet)); }
 .logo-word { font-family: var(--font-mono); font-weight: 600; font-size: 1.2rem; letter-spacing: -.02em; }
 .logo-word .tube { color: var(--violet); }
@@ -189,6 +188,7 @@ main { padding: 1.5rem; }
 /* --- Shelves (Continue watching, Watch later) -------------------------------------------- */
 
 .shelf { margin-bottom: 2rem; }
+.shelf-bottom { margin: 2.5rem 0 0; padding-top: 1.5rem; border-top: 1px solid var(--border); }
 .shelf h2 { display: flex; align-items: center; gap: .5rem; }
 .shelf h2::before { content: ""; width: 4px; height: 1.1em; border-radius: 2px; background: var(--violet); }
 .shelf .row {
