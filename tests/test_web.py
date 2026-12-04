@@ -218,20 +218,48 @@ def test_feed_page_needs_connection(client: TestClient) -> None:
     assert "not connected to Google yet" in page
 
 
-def test_feed_items_render_cards_and_never_repeat(client: TestClient, router: respx.Router) -> None:
+def test_feed_is_stable_and_refresh_never_repeats(client: TestClient, router: respx.Router) -> None:
     _connect_with_videos(client, router)
     assert 'id="refresh"' in client.get("/").text
-    first = client.get("/feed/items?session=tab-12345678").text
+    first = client.get("/feed/current?session=tab-12345678").text
     assert first.count('class="card"') == 5
     assert "Alpha" in first
     assert "10:30" in first  # duration badge
-    second = client.get("/feed/items?session=tab-12345678").text
-    # All 5 videos were seen in this session: the session starts over.
+    assert 'data-index="1" data-total="1"' in first
+    # Coming back to the page shows the same feed.
+    assert client.get("/feed/current?session=tab-12345678").text == first
+    # All 5 videos were seen in this session: Refresh starts the session over.
+    second = client.get("/feed/new?session=tab-12345678").text
     assert "seen everything in this session" in second
 
 
-def test_feed_items_reject_bad_session(client: TestClient) -> None:
-    assert client.get("/feed/items?session=bad id").status_code == 400
+def test_opening_a_video_returns_its_replacement(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)
+    first = client.get("/feed/current?session=tab-12345678").text
+    feed_id = first.split('data-feed-id="')[1].split('"')[0]
+    video_id = first.split('data-video="')[1].split('"')[0]
+    form = {"session": "tab-12345678", "feed_id": feed_id, "video_id": video_id}
+    resp = client.post("/feed/opened", data=form)
+    # Only 5 videos exist and all are on screen: nothing left to replace it with.
+    assert resp.status_code == 204
+    assert video_id not in client.get("/feed/current?session=tab-12345678").text
+    assert client.post("/feed/opened", data={**form, "feed_id": "bad"}).status_code == 400
+
+
+def test_feed_history_navigation(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)
+    client.get("/feed/current?session=tab-12345678")
+    client.get("/feed/new?session=tab-12345678")
+    assert (
+        'data-index="1" data-total="1"'
+        in client.get("/feed/view?session=tab-12345678&index=1").text
+    )
+    assert client.get("/feed/view?session=tab-12345678&index=9").status_code == 404
+
+
+def test_feed_rejects_bad_session(client: TestClient) -> None:
+    assert client.get("/feed/current?session=bad id").status_code == 400
+    assert client.get("/feed/new?session=bad id").status_code == 400
 
 
 def test_boost_button_toggles(client: TestClient, router: respx.Router) -> None:

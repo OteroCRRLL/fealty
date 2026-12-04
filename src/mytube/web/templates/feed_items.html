@@ -1,22 +1,9 @@
+<div id="feed-meta" hidden data-feed-id="{{ result.feed_id }}" data-index="{{ result.index }}" data-total="{{ result.total }}"></div>
 {% if not result.cards %}
   <p class="muted">No videos yet. Download the catalogs from the <a href="/status">status page</a>.</p>
 {% endif %}
 {% for card in result.cards %}
-  <article class="card" data-video="{{ card.video_id }}" data-slot="{{ card.slot }}">
-    <a href="https://www.youtube.com/watch?v={{ card.video_id }}" target="_blank" rel="noopener">
-      <div class="thumb">
-        {% if card.thumbnail_url %}<img src="{{ card.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
-        {% if card.slot == "fresh" %}<span class="badge fresh">NEW</span>{% endif %}
-        {% if card.duration_seconds %}<span class="badge duration">{{ card.duration_seconds | duration }}</span>{% endif %}
-      </div>
-      <div class="title">{{ card.title }}</div>
-    </a>
-    <div class="meta">
-      {% if card.boosted %}<span title="Boosted channel">★</span>{% endif %}
-      <a href="https://www.youtube.com/channel/{{ card.channel_id }}" target="_blank" rel="noopener">{{ card.channel_title }}</a>
-    </div>
-    <div class="meta">{{ card.view_count | views }}{% if card.view_count is not none %} &middot; {% endif %}{{ card.published_at | ago }}</div>
-  </article>
+  {% include "feed_card.html" %}
 {% endfor %}
 {% if result.released_session %}
   <p class="muted">You have seen everything in this session, so videos can repeat from now on.</p>

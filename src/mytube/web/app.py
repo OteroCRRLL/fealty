@@ -24,7 +24,12 @@ from mytube import __version__, db
 from mytube.catalog import RssClient, channel_stats
 from mytube.clock import Clock, utcnow
 from mytube.config import Settings
-from mytube.feed_service import FeedService, InvalidSessionError
+from mytube.feed_service import (
+    FeedNotFoundError,
+    FeedResult,
+    FeedService,
+    InvalidSessionError,
+)
 from mytube.formatting import format_ago, format_duration, format_views
 from mytube.google_auth import (
     Credentials,
@@ -240,13 +245,41 @@ def create_app(
             request, "feed.html", {"connected": is_connected(), "google_problem": google_problem}
         )
 
-    @app.get("/feed/items", response_class=HTMLResponse)
-    def feed_items(request: Request, session: str = "") -> HTMLResponse:
+    def render_feed(request: Request, get_result: Callable[[], FeedResult]) -> HTMLResponse:
         try:
-            result = feed.generate(session)
+            result = get_result()
         except InvalidSessionError:
             return HTMLResponse("Invalid session.", status_code=400)
+        except FeedNotFoundError:
+            return HTMLResponse("Feed not found.", status_code=404)
         return templates.TemplateResponse(request, "feed_items.html", {"result": result})
+
+    @app.get("/feed/current", response_class=HTMLResponse)
+    def feed_current(request: Request, session: str = "") -> HTMLResponse:
+        return render_feed(request, lambda: feed.current(session))
+
+    @app.get("/feed/new", response_class=HTMLResponse)
+    def feed_new(request: Request, session: str = "") -> HTMLResponse:
+        return render_feed(request, lambda: feed.refresh(session))
+
+    @app.get("/feed/view", response_class=HTMLResponse)
+    def feed_view(request: Request, session: str = "", index: int = 0) -> HTMLResponse:
+        return render_feed(request, lambda: feed.view(session, index))
+
+    @app.post("/feed/opened", response_class=HTMLResponse)
+    def feed_opened(
+        request: Request,
+        session: Annotated[str, Form()] = "",
+        feed_id: Annotated[str, Form()] = "",
+        video_id: Annotated[str, Form()] = "",
+    ) -> Response:
+        try:
+            card = feed.open_video(session, feed_id, video_id)
+        except InvalidSessionError, FeedNotFoundError:
+            return Response(status_code=400)
+        if card is None:
+            return Response(status_code=204)
+        return templates.TemplateResponse(request, "feed_card.html", {"card": card})
 
     @app.post("/channels/{channel_id}/boost")
     def set_boost(channel_id: str, boosted: Annotated[str, Form()] = "") -> RedirectResponse:

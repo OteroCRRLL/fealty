@@ -30,7 +30,12 @@
   <header>
     <h1>MyTube</h1>
     <span class="spacer"></span>
-    {% if connected %}<button id="refresh" type="button">Refresh</button>{% endif %}
+    {% if connected %}
+      <button id="prev" type="button" title="Previous feed of this session" disabled>&larr;</button>
+      <span id="position" class="muted"></span>
+      <button id="next" type="button" title="Next feed of this session" disabled>&rarr;</button>
+      <button id="refresh" type="button">Refresh</button>
+    {% endif %}
     <a href="/status">Status &amp; channels</a>
   </header>
   <main>
@@ -45,31 +50,78 @@
   </main>
   {% if connected %}
   <script>
-    // One session per browser tab: refreshing never repeats videos already shown in this tab.
+    // One session per browser tab. The feed on screen stays until Refresh: leaving the page
+    // and coming back shows it again, and an opened video is replaced in place.
     const SESSION_KEY = "mytube-session";
+    const VIEW_KEY = "mytube-view-index";  // which feed of the history is on screen
     let sessionId = sessionStorage.getItem(SESSION_KEY);
     if (!sessionId) {
       sessionId = crypto.randomUUID();
       sessionStorage.setItem(SESSION_KEY, sessionId);
     }
     const feed = document.getElementById("feed");
-    const button = document.getElementById("refresh");
+    const refreshButton = document.getElementById("refresh");
+    const prevButton = document.getElementById("prev");
+    const nextButton = document.getElementById("next");
+    const position = document.getElementById("position");
+    let meta = { feedId: null, index: 0, total: 0 };
 
-    async function loadFeed() {
-      button.disabled = true;
+    function updateNav() {
+      prevButton.disabled = meta.index <= 1;
+      nextButton.disabled = meta.index >= meta.total;
+      position.textContent = meta.total > 1 ? `${meta.index} / ${meta.total}` : "";
+    }
+
+    async function load(path, params = {}) {
+      refreshButton.disabled = prevButton.disabled = nextButton.disabled = true;
+      const query = new URLSearchParams({ session: sessionId, ...params });
       try {
-        const response = await fetch(`/feed/items?session=${encodeURIComponent(sessionId)}`);
+        const response = await fetch(`${path}?${query}`);
         feed.innerHTML = await response.text();
-        window.scrollTo({ top: 0 });
+        const m = document.getElementById("feed-meta");
+        if (m) {
+          meta = { feedId: m.dataset.feedId, index: Number(m.dataset.index), total: Number(m.dataset.total) };
+          // Remember an older feed only; the newest is the default.
+          if (meta.index < meta.total) sessionStorage.setItem(VIEW_KEY, meta.index);
+          else sessionStorage.removeItem(VIEW_KEY);
+        }
       } catch (error) {
         feed.innerHTML = '<p class="muted">Could not load the feed. Is the app running?</p>';
       } finally {
-        button.disabled = false;
+        refreshButton.disabled = false;
+        updateNav();
       }
     }
 
-    button.addEventListener("click", loadFeed);
-    loadFeed();
+    async function opened(card) {
+      const body = new URLSearchParams({ session: sessionId, feed_id: meta.feedId, video_id: card.dataset.video });
+      const response = await fetch("/feed/opened", { method: "POST", body });
+      if (response.status === 200) {
+        // Swap after a moment, so the click itself isn't disturbed.
+        const html = await response.text();
+        setTimeout(() => { card.outerHTML = html; }, 300);
+      }
+    }
+
+    function onOpen(event) {
+      const link = event.target.closest("a.open");
+      if (!link) return;
+      if (event.type === "auxclick" && event.button !== 1) return;  // middle click only
+      opened(link.closest(".card"));
+    }
+
+    feed.addEventListener("click", onOpen);
+    feed.addEventListener("auxclick", onOpen);
+    refreshButton.addEventListener("click", () => {
+      sessionStorage.removeItem(VIEW_KEY);
+      load("/feed/new").then(() => window.scrollTo({ top: 0 }));
+    });
+    prevButton.addEventListener("click", () => load("/feed/view", { index: meta.index - 1 }));
+    nextButton.addEventListener("click", () => load("/feed/view", { index: meta.index + 1 }));
+
+    const savedIndex = sessionStorage.getItem(VIEW_KEY);
+    if (savedIndex) load("/feed/view", { index: savedIndex });
+    else load("/feed/current");
   </script>
   {% endif %}
 </body>
