@@ -4,7 +4,9 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 0 — Foundations and checks** (in progress, branch `phase-0-foundations`). Plan approved 2026-12-04.
+**Phase 0 — Foundations and checks: done, waiting for the owner's test and approval** (branch `phase-0-foundations`, not merged into `main`, not pushed). Plan approved 2026-12-04.
+
+Phase 0 result: status page at http://127.0.0.1:8000 (`uv run mytube`); 17 tests and ruff pass; spike 1 in `docs/spikes.md` (UULF playlist adopted). Next: Phase 1 (Google connection).
 
 ## Decisions log
 
@@ -30,6 +32,6 @@ Single source of truth for resuming work across sessions.
 ## Open questions
 
 - Confirm that an OAuth app "In production" (unverified) avoids the 7-day token expiry (Phase 1).
-- Confirm that the `UULF` playlist trick excludes Shorts and lives reliably (Phase 0).
+- ~~Confirm that the `UULF` playlist trick excludes Shorts~~: confirmed in Phase 0 (0/75 errors). Live-stream exclusion still to confirm over full catalogs (Phase 2).
 - Session filters: what they should be (later).
 - GitHub: create the private repo and first push. Ask the owner before pushing.
