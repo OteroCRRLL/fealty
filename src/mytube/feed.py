@@ -1,0 +1,143 @@
+"""The feed algorithm (docs/architecture.md, section 5).
+
+Pure functions over in-memory candidates, so the behaviour can be tested statistically.
+No learning: only the catalog, explicit preferences and what was shown in this session
+shape the result.
+"""
+
+from __future__ import annotations
+
+import random
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from mytube.config import FeedSettings
+
+SLOT_FRESH = "fresh"
+SLOT_REGULAR = "regular"
+
+
+@dataclass(frozen=True)
+class Candidate:
+    video_id: str
+    channel_id: str
+    published_at: datetime
+    # 0 = the channel's newest video, 1 = the one before, ...
+    rank: int
+
+
+@dataclass(frozen=True)
+class FeedPick:
+    video_id: str
+    channel_id: str
+    slot: str
+
+
+Catalog = dict[str, list[Candidate]]
+
+
+def rank_catalog(rows: Iterable[tuple[str, str, datetime]]) -> Catalog:
+    """Group (video_id, channel_id, published_at) by channel, newest first, with ranks."""
+    by_channel: dict[str, list[tuple[datetime, str]]] = {}
+    for video_id, channel_id, published_at in rows:
+        by_channel.setdefault(channel_id, []).append((published_at, video_id))
+    catalog: Catalog = {}
+    for channel_id, videos in by_channel.items():
+        videos.sort(reverse=True)
+        catalog[channel_id] = [
+            Candidate(video_id, channel_id, published_at, rank)
+            for rank, (published_at, video_id) in enumerate(videos)
+        ]
+    return catalog
+
+
+def age_weight(rank: int, half_life_uploads: float) -> float:
+    """A video's weight halves every ``half_life_uploads`` newer uploads of its channel."""
+    return 0.5 ** (rank / half_life_uploads)
+
+
+def pick_in_channel(videos: list[Candidate], cfg: FeedSettings, rng: random.Random) -> Candidate:
+    """Choose one video of a channel: usually a recent one, sometimes any ("old gem")."""
+    if rng.random() < cfg.explore_share:
+        return rng.choice(videos)
+    weights = [age_weight(v.rank, cfg.half_life_uploads) for v in videos]
+    return rng.choices(videos, weights=weights)[0]
+
+
+def build_feed(
+    catalog: Catalog,
+    excluded: set[str],
+    boosted: set[str],
+    now: datetime,
+    cfg: FeedSettings,
+    rng: random.Random,
+    fresh_done: set[str] | None = None,
+) -> list[FeedPick]:
+    """Build one feed of up to ``cfg.size`` videos.
+
+    1. Fresh slots (up to ``fresh_share``): channels with uploads in the last ``fresh_days``,
+       drawn without repetition. A channel weighs ``1 / n ** fresh_damping``, where ``n`` is
+       its number of uploads in that window (so daily uploaders don't win every time), times
+       ``boost_weight`` if boosted. Its newest unseen video is used. Channels in
+       ``fresh_done`` (already given a fresh slot this session) are skipped unless boosted,
+       so a channel that uploads daily doesn't take a fresh slot on every refresh.
+    2. Regular slots: channels drawn uniformly without repetition (so big channels don't
+       crowd out small ones), then a video by age weight within the channel.
+    3. Shuffled.
+    Ranks come from the full catalog, so excluding a video doesn't make older ones "newer".
+    """
+    remaining: dict[str, list[Candidate]] = {}
+    for channel_id, videos in catalog.items():
+        left = [v for v in videos if v.video_id not in excluded]
+        if left:
+            remaining[channel_id] = left
+
+    picks: list[FeedPick] = []
+    used_channels: set[str] = set()
+
+    def take(candidate: Candidate, slot: str) -> None:
+        picks.append(FeedPick(candidate.video_id, candidate.channel_id, slot))
+        used_channels.add(candidate.channel_id)
+        left = [v for v in remaining[candidate.channel_id] if v.video_id != candidate.video_id]
+        if left:
+            remaining[candidate.channel_id] = left
+        else:
+            del remaining[candidate.channel_id]
+
+    # 1. Fresh slots.
+    fresh_cut = now - timedelta(days=cfg.fresh_days)
+    fresh_counts = {
+        cid: sum(v.published_at >= fresh_cut for v in videos) for cid, videos in catalog.items()
+    }
+    fresh_slots = round(cfg.size * cfg.fresh_share)
+    for _ in range(fresh_slots):
+        options = [
+            cid
+            for cid, videos in remaining.items()
+            if cid not in used_channels
+            and videos[0].published_at >= fresh_cut
+            and (cid in boosted or cid not in (fresh_done or set()))
+        ]
+        if not options:
+            break
+        weights = [
+            (cfg.boost_weight if cid in boosted else 1.0)
+            / max(fresh_counts[cid], 1) ** cfg.fresh_damping
+            for cid in options
+        ]
+        channel_id = rng.choices(options, weights=weights)[0]
+        take(remaining[channel_id][0], SLOT_FRESH)
+
+    # 2. Regular slots.
+    while len(picks) < cfg.size and remaining:
+        options = [cid for cid in remaining if cid not in used_channels]
+        if not options:
+            # Every channel already has a video in this feed: allow a second round.
+            used_channels.clear()
+            options = list(remaining)
+        channel_id = rng.choice(sorted(options))
+        take(pick_in_channel(remaining[channel_id], cfg, rng), SLOT_REGULAR)
+
+    rng.shuffle(picks)
+    return picks

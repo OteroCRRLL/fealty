@@ -23,6 +23,15 @@ catalog_first_pass_videos = 50   # Newest videos per channel downloaded before f
 scheduler_tick_seconds = 60
 http_timeout_seconds = 20
 
+[feed]
+size = 24                 # Videos per feed.
+fresh_share = 0.3         # Up to 30% of the slots go to recent uploads...
+fresh_days = 7            # ...published in the last 7 days.
+fresh_damping = 0.5       # In those slots, a channel with 9 new uploads counts 1/3 (1/sqrt 9).
+boost_weight = 3          # In those slots, a boosted channel counts 3 times.
+half_life_uploads = 50    # Within a channel, a video weighs half every 50 newer uploads...
+explore_share = 0.15      # ...but 15% of picks are uniform over the whole catalog (old gems).
+
 [logging]
 dir = "logs"
 file_name = "mytube.log"

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyTube</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #fafafa; }
+    header { display: flex; align-items: center; gap: 1rem; padding: .75rem 1.5rem; background: #fff;
+             border-bottom: 1px solid #ddd; position: sticky; top: 0; z-index: 1; }
+    header h1 { font-size: 1.3rem; margin: 0; }
+    header .spacer { flex: 1; }
+    button { font: inherit; padding: .4rem 1rem; cursor: pointer; }
+    main { padding: 1.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; }
+    .card a { color: inherit; text-decoration: none; }
+    .thumb { position: relative; aspect-ratio: 16 / 9; background: #ddd; border-radius: 8px; overflow: hidden; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .badge { position: absolute; font-size: .75rem; padding: .1rem .4rem; border-radius: 4px; color: #fff; }
+    .duration { right: .4rem; bottom: .4rem; background: rgba(0,0,0,.8); }
+    .fresh { left: .4rem; top: .4rem; background: #cf222e; }
+    .title { font-weight: 600; margin: .5rem 0 .2rem; display: -webkit-box; -webkit-line-clamp: 2;
+             -webkit-box-orient: vertical; overflow: hidden; }
+    .meta { color: #555; font-size: .875rem; }
+    .muted { color: #666; font-size: .85rem; }
+    .message { max-width: 40rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MyTube</h1>
+    <span class="spacer"></span>
+    {% if connected %}<button id="refresh" type="button">Refresh</button>{% endif %}
+    <a href="/status">Status &amp; channels</a>
+  </header>
+  <main>
+    {% if connected %}
+      <div id="feed" class="grid" aria-live="polite"><p class="muted">Loading…</p></div>
+    {% else %}
+      <div class="message">
+        <p>MyTube is not connected to Google yet.</p>
+        <p><a href="/status">Go to the status page</a> to connect.</p>
+      </div>
+    {% endif %}
+  </main>
+  {% if connected %}
+  <script>
+    // One session per browser tab: refreshing never repeats videos already shown in this tab.
+    const SESSION_KEY = "mytube-session";
+    let sessionId = sessionStorage.getItem(SESSION_KEY);
+    if (!sessionId) {
+      sessionId = crypto.randomUUID();
+      sessionStorage.setItem(SESSION_KEY, sessionId);
+    }
+    const feed = document.getElementById("feed");
+    const button = document.getElementById("refresh");
+
+    async function loadFeed() {
+      button.disabled = true;
+      try {
+        const response = await fetch(`/feed/items?session=${encodeURIComponent(sessionId)}`);
+        feed.innerHTML = await response.text();
+        window.scrollTo({ top: 0 });
+      } catch (error) {
+        feed.innerHTML = '<p class="muted">Could not load the feed. Is the app running?</p>';
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    button.addEventListener("click", loadFeed);
+    loadFeed();
+  </script>
+  {% endif %}
+</body>
+</html>

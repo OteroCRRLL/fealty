@@ -112,3 +112,32 @@ class SyncRun(Base):
     status: Mapped[str] = mapped_column(String(16), default="running")  # running|ok|error
     units: Mapped[int] = mapped_column(default=0)
     summary: Mapped[str | None] = mapped_column(Text)
+
+
+class ChannelPref(Base):
+    """A user's per-channel preferences."""
+
+    __tablename__ = "channel_pref"
+
+    user_id: Mapped[int] = mapped_column(primary_key=True)
+    channel_id: Mapped[str] = mapped_column(
+        ForeignKey("channel.id", ondelete="CASCADE"), primary_key=True
+    )
+    # "I watch their new uploads regularly": extra weight in the fresh slots.
+    boosted: Mapped[bool] = mapped_column(default=False)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class Impression(Base):
+    """A video shown in a feed. Used so a refresh doesn't repeat videos within a session."""
+
+    __tablename__ = "impression"
+    __table_args__ = (Index("ix_impression_session", "user_id", "session_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(default=DEFAULT_USER_ID)
+    session_id: Mapped[str] = mapped_column(String(64))
+    feed_id: Mapped[str] = mapped_column(String(32))
+    video_id: Mapped[str] = mapped_column(ForeignKey("video.id", ondelete="CASCADE"))
+    slot: Mapped[str] = mapped_column(String(16))  # "fresh" | "regular"
+    shown_at: Mapped[datetime] = mapped_column(default=utcnow)

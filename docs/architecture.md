@@ -24,7 +24,7 @@ Out of scope for now: Shorts (excluded entirely), live streams (excluded), topic
 | D1 | **Local web app**: a Python server on the PC, used from Brave at `http://localhost` | Only option that is free now *and* moves unchanged to a mini-PC / TV later. Extension or desktop app would lock it to one device. |
 | D2 | **Python 3.14 + FastAPI** | Mature, readable, good test tooling. FastAPI gives a small, typed HTTP server. |
 | D3 | **SQLite** (single file) via **SQLAlchemy 2 + Alembic** migrations | No database server to install or maintain. Migrations let the schema evolve safely (e.g. adding users later). |
-| D4 | **Server-rendered HTML (Jinja2) + HTMX + a little vanilla JS** for the YouTube IFrame Player | Simple frontend with no build step. HTMX gives partial page updates without a JS framework. Phases 0–6 use a plain, functional look; visual design is its own final phase. |
+| D4 | **Server-rendered HTML (Jinja2) + a little vanilla JS** (feed loading, YouTube IFrame Player) | Simple frontend with no build step and no third-party scripts. HTMX turned out unnecessary: one `fetch` call loads the feed. Phases 0–6 use a plain, functional look; visual design is its own final phase. |
 | D16 | **Started from a desktop shortcut**, not at Windows startup | Owner's preference. |
 | D5 | **YouTube Data API v3** with OAuth only (read-only scope, authorization code + PKCE); no API key | Official, free within quota. OAuth (`youtube.readonly`) is needed to read the owner's subscriptions, and the same token works for every other call, so an API key would only be one more secret. One can be added later if the public-subscriptions fallback is ever needed. |
 | D6 | **RSS feed of the `UULF` playlist** (`/feeds/videos.xml?playlist_id=UULF…`) to detect new uploads | Free, no quota cost, already without Shorts (the channel feed includes them, see `docs/spikes.md`). API calls are used only for catalog backfill and metadata. |
@@ -79,7 +79,11 @@ Each feed of N videos (default 24) is built like this:
    A channel that uploads 3 times a day makes year-old videos rare. A channel that uploads monthly keeps them alive. `half_life_uploads` is in config and can be overridden per channel later.
 5. **Shuffle** the final list, keeping guests spread out (never at the top, never two in a row).
 
-**Fresh slots:** fresh videos are drawn channel-first too, so a channel that uploads 5 times a day cannot fill all fresh slots. Newer ones are preferred. The owner can mark channels as **boosted** ("I watch their new uploads regularly"). In the fresh slots, a boosted channel is drawn with weight `boost_weight` (config, default 3) instead of 1. Old videos of boosted channels are not affected.
+**Fresh slots:** fresh videos are drawn channel-first too: the channel's newest unseen video. Two rules keep daily uploaders from taking over (both found with real data in Phase 3, see `docs/spikes.md`, spike 3):
+- A channel weighs `1 / n ** fresh_damping` (default 0.5), where `n` is its number of uploads in the window. 1 new upload weighs 1, 9 weigh 1/3.
+- A channel gets a fresh slot **at most once per session**, unless boosted.
+
+The owner can mark channels as **boosted** ("I watch their new uploads regularly"). Their weight in the fresh slots is multiplied by `boost_weight` (config, default 3), and they can get a fresh slot on every refresh. Old videos of boosted channels are not affected.
 
 **Session memory on refresh:** every video shown gets an `impression` tagged with a `session_id`. Within the same session, shown videos are excluded from later refreshes. A session is one browser tab: the id lives in the tab's `sessionStorage`, so closing the tab starts a fresh session. This is not a ban: next session, everything is eligible again. If a session runs out of candidates, the oldest impressions of that session are released first.
 

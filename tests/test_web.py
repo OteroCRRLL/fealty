@@ -36,7 +36,7 @@ def test_health_reports_db_ok_and_head_revision(settings: Settings) -> None:
 
 def test_index_explains_missing_google_setup(settings: Settings) -> None:
     with TestClient(create_app(settings)) as client:
-        resp = client.get("/")
+        resp = client.get("/status")
     assert resp.status_code == 200
     assert "Google is not configured yet" in resp.text
     assert "http://127.0.0.1:8000/auth/callback" in resp.text
@@ -57,12 +57,12 @@ def test_invalid_token_key_is_reported(settings: Settings) -> None:
     )
     with TestClient(create_app(settings)) as client:
         assert client.get("/health").json()["google"] == "bad_key"
-        assert "not a valid key" in client.get("/").text
+        assert "not a valid key" in client.get("/status").text
 
 
 def test_unknown_notice_is_ignored(settings: Settings) -> None:
     with TestClient(create_app(settings)) as client:
-        resp = client.get("/?notice=<script>alert(1)</script>")
+        resp = client.get("/status?notice=<script>alert(1)</script>")
     assert "<script>alert(1)" not in resp.text
 
 
@@ -93,7 +93,9 @@ def client(
     google_settings: Settings, http: httpx.Client, router: respx.Router, clock: FakeClock
 ) -> Iterator[TestClient]:
     # After login the app also downloads catalogs: by default every playlist is empty.
-    router.get(fakes.PLAYLIST_ITEMS_URL).mock(return_value=httpx.Response(200, json={"items": []}))
+    router.get(fakes.PLAYLIST_ITEMS_URL, name="playlists").mock(
+        return_value=httpx.Response(200, json={"items": []})
+    )
     app = create_app(google_settings, http=http, clock=clock, start_scheduler=False)
     with TestClient(app, follow_redirects=False) as c:
         yield c
@@ -107,7 +109,7 @@ def _login(client: TestClient, router: respx.Router) -> httpx.Response:
 
 
 def test_not_connected_shows_connect_button(client: TestClient) -> None:
-    assert "Connect with Google" in client.get("/").text
+    assert "Connect with Google" in client.get("/status").text
 
 
 def test_login_redirects_to_google(client: TestClient) -> None:
@@ -122,8 +124,8 @@ def test_login_flow_connects_and_syncs_channels(client: TestClient, router: resp
     )
     resp = _login(client, router)
     assert resp.status_code == 303
-    assert resp.headers["location"] == "/?notice=connected"
-    page = client.get("/").text
+    assert resp.headers["location"] == "/status?notice=connected"
+    page = client.get("/status").text
     assert "Connected since" in page
     assert "Your channels (2)" in page
     # Sorted case-insensitively.
@@ -139,32 +141,32 @@ def test_manual_sync_picks_up_new_subscription(client: TestClient, router: respx
     _login(client, router)
     fakes.mock_subscriptions(router, [[fakes.sub_item("UC1", "One"), fakes.sub_item("UC2", "Two")]])
     resp = client.post("/sync/subscriptions")
-    assert resp.headers["location"] == "/?notice=synced"
-    page = client.get("/").text
+    assert resp.headers["location"] == "/status?notice=synced"
+    page = client.get("/status").text
     assert "Your channels (2)" in page
     assert "2 channels (+1 / -0)" in page
 
 
 def test_login_cancelled_by_user(client: TestClient) -> None:
     resp = client.get("/auth/callback?error=access_denied&state=x")
-    assert resp.headers["location"] == "/?notice=login_cancelled"
+    assert resp.headers["location"] == "/status?notice=login_cancelled"
 
 
 def test_login_with_forged_state_fails(client: TestClient) -> None:
     resp = client.get("/auth/callback?state=forged&code=c")
-    assert resp.headers["location"] == "/?notice=login_failed"
-    assert "Not connected" in client.get("/").text
+    assert resp.headers["location"] == "/status?notice=login_failed"
+    assert "Not connected" in client.get("/status").text
 
 
 def test_sync_when_not_connected(client: TestClient) -> None:
-    assert client.post("/sync/subscriptions").headers["location"] == "/?notice=not_connected"
+    assert client.post("/sync/subscriptions").headers["location"] == "/status?notice=not_connected"
 
 
 def test_quota_error_is_reported(client: TestClient, router: respx.Router) -> None:
     fakes.mock_subscriptions(router, [[]])
     _login(client, router)
     router.get(fakes.SUBSCRIPTIONS_URL).mock(return_value=fakes.api_error(403, "quotaExceeded"))
-    assert client.post("/sync/subscriptions").headers["location"] == "/?notice=quota"
+    assert client.post("/sync/subscriptions").headers["location"] == "/status?notice=quota"
 
 
 def test_expired_connection_asks_to_reconnect(
@@ -176,8 +178,8 @@ def test_expired_connection_asks_to_reconnect(
     # Force a refresh: the API rejects the cached access token, and Google rejects the refresh.
     router.get(fakes.SUBSCRIPTIONS_URL).mock(return_value=fakes.api_error(401, "authError"))
     fakes.mock_token(router, fakes.token_invalid_grant())
-    assert client.post("/sync/subscriptions").headers["location"] == "/?notice=not_connected"
-    page = client.get("/").text
+    assert client.post("/sync/subscriptions").headers["location"] == "/status?notice=not_connected"
+    page = client.get("/status").text
     assert "stopped working" in page
     assert "Connect with Google" in page
 
@@ -186,6 +188,58 @@ def test_disconnect_revokes_and_forgets(client: TestClient, router: respx.Router
     fakes.mock_subscriptions(router, [[]])
     _login(client, router)
     revoke = router.post(REVOKE_URL).mock(return_value=httpx.Response(200))
-    assert client.post("/auth/disconnect").headers["location"] == "/?notice=disconnected"
+    assert client.post("/auth/disconnect").headers["location"] == "/status?notice=disconnected"
     assert revoke.call_count == 1
-    assert "Not connected" in client.get("/").text
+    assert "Not connected" in client.get("/status").text
+
+
+# --- Feed ----------------------------------------------------------------------------------
+
+
+def _connect_with_videos(client: TestClient, router: respx.Router) -> None:
+    fakes.mock_subscriptions(router, [[fakes.sub_item("UC1", "One"), fakes.sub_item("UC2", "Two")]])
+    # UC1 has 5 videos; other playlists stay empty (route defined in the client fixture).
+    router.routes["playlists"].mock(
+        side_effect=lambda request: httpx.Response(
+            200,
+            json={
+                "items": [{"contentDetails": {"videoId": f"a{i}"}} for i in range(5)]
+                if request.url.params["playlistId"] == "UULF1"
+                else []
+            },
+        )
+    )
+    fakes.mock_videos(router, [fakes.video_item(f"a{i}", title=f"Alpha {i}") for i in range(5)])
+    _login(client, router)
+
+
+def test_feed_page_needs_connection(client: TestClient) -> None:
+    page = client.get("/").text
+    assert "not connected to Google yet" in page
+
+
+def test_feed_items_render_cards_and_never_repeat(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)
+    assert 'id="refresh"' in client.get("/").text
+    first = client.get("/feed/items?session=tab-12345678").text
+    assert first.count('class="card"') == 5
+    assert "Alpha" in first
+    assert "10:30" in first  # duration badge
+    second = client.get("/feed/items?session=tab-12345678").text
+    # All 5 videos were seen in this session: the session starts over.
+    assert "seen everything in this session" in second
+
+
+def test_feed_items_reject_bad_session(client: TestClient) -> None:
+    assert client.get("/feed/items?session=bad id").status_code == 400
+
+
+def test_boost_button_toggles(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)
+    resp = client.post("/channels/UC1/boost", data={"boosted": "1"})
+    assert resp.headers["location"] == "/status#channels"
+    assert 'class="star on"' in client.get("/status").text
+    client.post("/channels/UC1/boost", data={"boosted": "0"})
+    assert 'class="star on"' not in client.get("/status").text
+    resp = client.post("/channels/UCnope/boost", data={"boosted": "1"})
+    assert resp.headers["location"] == "/status?notice=unknown_channel"

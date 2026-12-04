@@ -46,3 +46,20 @@ Owner's account: 36 subscribed channels. One scheduled run of the catalog job (t
 2. **Very uneven channel sizes** (27 to 8,790 videos): confirms the need for the channel-first draw in the feed.
 3. 246 long-form videos last 60 s or less (trailers, teasers). They come from `UULF`, so they are not Shorts; kept.
 4. Quota cost of a full catalog is ~4% of a video count (1 unit per 50 to list + 1 per 50 for details). The daily steady state (RSS + subscriptions) is ~4 units/day plus 1 unit per channel with new uploads.
+
+## Spike 3 — Feed fairness on real data (2026-12-04)
+
+Copy of the owner's database (36 channels, 47,630 videos), default settings, feeds of 24.
+
+- **Speed:** a feed takes ~0.4 s (median of 20; 360–430 ms), including loading all candidates. Good enough; to be optimised only if it becomes noticeable.
+- **Problem found:** within one session (20 refreshes), the channels that upload daily (The Wild Project, Asmongold TV, penguinz0) appeared in ~19 of 20 feeds vs 8 for others. They always have unseen fresh videos, so they won a fresh slot on every refresh.
+- **Fix:** fresh-slot weight `1 / sqrt(uploads in the window)`, and at most one fresh slot per channel per session (unless boosted).
+
+| 20 refreshes, same session, 10 runs | Before | After |
+|---|---|---|
+| Most-shown channel (avg) | 19.3 | 17.9 |
+| Least-shown channel (avg) | 8.0 | 8.8 |
+| Top-3 channels | always the daily uploaders | varies |
+| Fresh slots per refresh | ~7 for 8 refreshes, then 2–3 | 7, 7, 4, then 0 (news first, then the catalog) |
+
+The remaining spread matches pure chance: each channel is in a feed with probability 24/36, so ~13.3 ± 2.1 over 20 feeds.

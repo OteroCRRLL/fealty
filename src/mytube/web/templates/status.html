@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MyTube</title>
+  <title>MyTube · Status</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
     section { border: 1px solid #ddd; border-radius: 8px; padding: .5rem 1rem 1rem; margin-bottom: 1rem; }
@@ -17,11 +17,14 @@
     td.num { text-align: right; font-variant-numeric: tabular-nums; }
     table.channels img { width: 28px; height: 28px; border-radius: 50%; display: block; }
     .warn-text { color: #9a6700; }
+    .star { border: none; background: none; font-size: 1.2rem; padding: 0 .3rem; color: #999; }
+    .star.on { color: #d4a72c; }
     code { background: #f4f4f4; padding: 0 .25rem; }
   </style>
 </head>
 <body>
-  <h1>MyTube</h1>
+  <h1>MyTube · Status</h1>
+  <p><a href="/">← Back to the feed</a></p>
 
   {% if notice %}<div class="notice {{ notice[0] }}">{{ notice[1] }}</div>{% endif %}
 
@@ -77,11 +80,11 @@
     {% endif %}
   </section>
 
-  <section>
+  <section id="channels">
     <h2>Your channels ({{ channels | length }}) &middot; {{ eligible_videos }} videos</h2>
     {% if channels %}
       <table class="channels">
-        <tr><th></th><th>Channel</th><th>Videos</th><th>Uploads / month</th><th>Latest video</th><th>Catalog</th></tr>
+        <tr><th></th><th>Channel</th><th>Videos</th><th>Uploads / month</th><th>Latest video</th><th>Catalog</th><th title="Boost new uploads in the feed">Boost</th></tr>
         {% for c in channels %}
           <tr>
             <td>{% if c.thumbnail_url %}<img src="{{ c.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}</td>
@@ -90,6 +93,17 @@
             <td class="num">{{ c.uploads_per_month if c.catalog_synced_at else "–" }}</td>
             <td>{{ c.latest_video_at | localtime if c.latest_video_at else "–" }}</td>
             <td class="muted">{{ c.catalog_synced_at | localtime if c.catalog_synced_at else "pending" }}</td>
+            <td>
+              <form method="post" action="/channels/{{ c.channel_id }}/boost">
+                {% if c.channel_id in boosted %}
+                  <input type="hidden" name="boosted" value="0">
+                  <button class="star on" title="Boosted: their new uploads weigh more. Click to remove.">★</button>
+                {% else %}
+                  <input type="hidden" name="boosted" value="1">
+                  <button class="star" title="Boost: give their new uploads more weight in the feed.">☆</button>
+                {% endif %}
+              </form>
+            </td>
           </tr>
         {% endfor %}
       </table>

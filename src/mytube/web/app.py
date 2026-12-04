@@ -11,9 +11,10 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated
 
 import httpx
-from fastapi import BackgroundTasks, FastAPI, Request, Response
+from fastapi import BackgroundTasks, FastAPI, Form, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
@@ -23,6 +24,8 @@ from mytube import __version__, db
 from mytube.catalog import RssClient, channel_stats
 from mytube.clock import Clock, utcnow
 from mytube.config import Settings
+from mytube.feed_service import FeedService, InvalidSessionError
+from mytube.formatting import format_ago, format_duration, format_views
 from mytube.google_auth import (
     Credentials,
     GoogleOAuth,
@@ -58,6 +61,7 @@ NOTICES: dict[str, tuple[str, str]] = {
     "catalog_started": ("ok", "Catalog download started. Reload the page to see progress."),
     "rss_started": ("ok", "Checking for new uploads. Reload the page in a moment."),
     "not_connected": ("warn", "Connect with Google first."),
+    "unknown_channel": ("bad", "Unknown channel."),
     "quota": ("bad", "Daily API quota reached. It resets at midnight Pacific Time."),
 }
 
@@ -114,6 +118,10 @@ def create_app(
 
     templates = Jinja2Templates(directory=TEMPLATES_DIR)
     templates.env.filters["localtime"] = _localtime
+    templates.env.filters["duration"] = format_duration
+    templates.env.filters["ago"] = lambda value: format_ago(value, clock())
+    templates.env.filters["views"] = format_views
+    feed = FeedService(sessions, settings.feed, clock)
 
     def is_connected() -> bool:
         return google is not None and google.store.status().connected
@@ -185,14 +193,15 @@ def create_app(
         }
 
     def redirect(notice: str) -> RedirectResponse:
-        return RedirectResponse(f"/?notice={notice}", status_code=303)
+        return RedirectResponse(f"/status?notice={notice}", status_code=303)
 
     @app.get("/health")
     def health() -> dict[str, object]:
         return status()
 
-    @app.get("/", response_class=HTMLResponse)
-    def index(request: Request, notice: str | None = None) -> HTMLResponse:
+    @app.get("/status", response_class=HTMLResponse)
+    def status_page(request: Request, notice: str | None = None) -> HTMLResponse:
+        boosted = feed.boosted_channels()
         with sessions() as s:
             channels = channel_stats(s, DEFAULT_USER_ID, clock())
             eligible_videos = s.scalar(
@@ -216,13 +225,36 @@ def create_app(
             "last_runs": last_runs,
             "sync_running": bool(google and google.sync.is_running),
             "channels": channels,
+            "boosted": boosted,
             "pending_catalogs": sum(1 for c in channels if c.catalog_synced_at is None),
             "eligible_videos": eligible_videos or 0,
             "quota_by_endpoint": quota.by_endpoint_today(),
             "quota_day": quota.quota_day().isoformat(),
             "redirect_uri": settings.oauth_redirect_uri,
         }
-        return templates.TemplateResponse(request, "index.html", context)
+        return templates.TemplateResponse(request, "status.html", context)
+
+    @app.get("/", response_class=HTMLResponse)
+    def feed_page(request: Request) -> HTMLResponse:
+        return templates.TemplateResponse(
+            request, "feed.html", {"connected": is_connected(), "google_problem": google_problem}
+        )
+
+    @app.get("/feed/items", response_class=HTMLResponse)
+    def feed_items(request: Request, session: str = "") -> HTMLResponse:
+        try:
+            result = feed.generate(session)
+        except InvalidSessionError:
+            return HTMLResponse("Invalid session.", status_code=400)
+        return templates.TemplateResponse(request, "feed_items.html", {"result": result})
+
+    @app.post("/channels/{channel_id}/boost")
+    def set_boost(channel_id: str, boosted: Annotated[str, Form()] = "") -> RedirectResponse:
+        try:
+            feed.set_boost(channel_id, boosted == "1")
+        except KeyError:
+            return redirect("unknown_channel")
+        return RedirectResponse("/status#channels", status_code=303)
 
     @app.get("/auth/login")
     def login() -> RedirectResponse:

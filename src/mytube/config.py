@@ -78,6 +78,24 @@ class SyncSettings(BaseModel):
     http_timeout_seconds: float = Field(default=20.0, gt=0)
 
 
+class FeedSettings(BaseModel):
+    """Tunables of the feed algorithm (see docs/architecture.md, section 5)."""
+
+    size: int = Field(default=24, gt=0, le=200)
+    # Share of slots for videos published in the last ``fresh_days`` days.
+    fresh_share: float = Field(default=0.3, ge=0, le=1)
+    fresh_days: float = Field(default=7.0, gt=0)
+    # In the fresh slots a channel weighs 1 / (its uploads in the window) ** fresh_damping,
+    # so channels that upload daily don't win every time. 0 = off, 0.5 = square root.
+    fresh_damping: float = Field(default=0.5, ge=0, le=2)
+    # Weight of a boosted channel in the fresh slots (a normal channel weighs 1).
+    boost_weight: float = Field(default=3.0, ge=1)
+    # Within a channel, a video's weight halves every this many newer uploads.
+    half_life_uploads: float = Field(default=50.0, gt=0)
+    # Chance of picking uniformly from the channel's whole catalog instead ("old gems").
+    explore_share: float = Field(default=0.15, ge=0, le=1)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="MYTUBE_",
@@ -93,6 +111,7 @@ class Settings(BaseSettings):
     google: GoogleSettings = GoogleSettings()
     quota: QuotaSettings = QuotaSettings()
     sync: SyncSettings = SyncSettings()
+    feed: FeedSettings = FeedSettings()
 
     @property
     def oauth_redirect_uri(self) -> str:
