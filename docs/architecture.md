@@ -1,0 +1,127 @@
+# MyTube — Architecture
+
+Status: **draft, pending approval** (2026-12-04)
+
+## 1. Goal
+
+A personal YouTube front-end with a feed the owner controls:
+
+- Built only from the owner's YouTube subscriptions, plus a small, clearly labelled share of "guest" channels for discovery.
+- Fair: every subscribed channel gets the same chance, no matter how many videos it has.
+- Considers each channel's **whole catalog**, not just recent uploads; older videos weigh less.
+- **No behavioural learning.** The feed never changes because of what was watched. It only changes through explicit actions: veto, mark as watched, settings.
+- Refreshing gives a genuinely different feed; skipped videos rest for a while but are not banned.
+- Plays videos inside the app, with an "Open in YouTube" fallback.
+- Runs locally on a Windows PC (Brave) now, on a home mini-PC later. **Running cost: 0 €.**
+
+Out of scope for now: Shorts (excluded entirely), live streams (excluded), topic vetoes, channel groups, multi-user, TV UI. The design keeps the door open for multi-user and server deployment.
+
+## 2. Decisions
+
+| # | Decision | Why |
+|---|----------|-----|
+| D1 | **Local web app**: a Python server on the PC, used from Brave at `http://localhost` | Only option that is free now *and* moves unchanged to a mini-PC / TV later. Extension or desktop app would lock it to one device. |
+| D2 | **Python 3.14 + FastAPI** | Mature, readable, good test tooling. FastAPI gives a small, typed HTTP server. |
+| D3 | **SQLite** (single file) via **SQLAlchemy 2 + Alembic** migrations | No database server to install or maintain. Migrations let the schema evolve safely (e.g. adding users later). |
+| D4 | **Server-rendered HTML (Jinja2) + HTMX + a little vanilla JS** for the YouTube IFrame Player | Simple frontend with no build step. HTMX gives partial page updates without a JS framework. |
+| D5 | **YouTube Data API v3** with an API key + OAuth (read-only scope) | Official, free within quota. OAuth (`youtube.readonly`) is needed to read the owner's subscriptions automatically. |
+| D6 | **RSS feeds** (`/feeds/videos.xml?channel_id=…`) to detect new uploads | Free, no quota cost. API calls are used only for catalog backfill and metadata. |
+| D7 | **Uploads-without-Shorts playlist** (`UULF` + channel id suffix) to fetch long-form videos only | Excludes Shorts *and* live streams in one step. **Unofficial, so it must be verified in Phase 0.** Fallback: `videos.list` duration plus a `/shorts/<id>` redirect check. |
+| D8 | **No Google Cloud billing account** | Without billing, the API cannot charge anything. Exceeding quota just fails until the next day. This is the hard 0 € cap. |
+| D9 | **Internal quota budget** (default 8,000 of 10,000 units/day), tracked in the DB and shown in the UI | Leaves headroom and makes usage visible. |
+| D10 | **Config in `config.toml`, secrets in `.env`** (git-ignored), loaded with pydantic-settings | No magic numbers in code. All tunables (weights, cooldowns, guest share, quota budget) live in one file. |
+| D11 | **Structured logs** (JSON lines) to `logs/` with rotation, plus console output | Lets us diagnose problems from data. Every sync, API call (with quota cost), and feed generation is logged. |
+| D12 | **pytest + ruff** (lint + format) from day one; external HTTP mocked with **respx** | Tests and lint run before every phase sign-off. Every fixed bug gets a regression test. |
+| D13 | **uv** for Python and dependency management | Already installed; fast and reproducible (lockfile). |
+| D14 | **Docker** later, for the mini-PC | Not needed on the PC now. |
+| D15 | Git + **private** GitHub repo; small commits; never push without asking | Owner's request. |
+
+## 3. Components
+
+```
+Brave ──HTTP──> FastAPI app ──> Feed engine ──> SQLite (mytube.db)
+                    │                              ▲
+                    └──> Sync jobs (scheduler) ────┘
+                             │
+                             ├── YouTube Data API (OAuth + API key, quota-metered)
+                             └── YouTube RSS (free)
+```
+
+- **web/**: routes and templates (feed page, player, settings, channel list, quota meter).
+- **sync/**: subscription sync, catalog backfill, RSS polling, guest discovery. Runs on a schedule (APScheduler) and on demand.
+- **youtube/**: thin API client. Every call goes through one place that records quota cost and logs it.
+- **feed/**: pure, deterministic-given-a-seed functions that build a feed from DB state. Easy to unit test.
+- **db/**: models and Alembic migrations.
+
+## 4. Data model (initial)
+
+- `channel`: id, title, thumbnail, is_subscribed, is_guest, guest_score, guest_sources, guest_banned, uploads_per_month, catalog_synced_at, rss_checked_at.
+- `video`: id, channel_id, title, published_at, duration_s, thumbnail, view_count, embeddable.
+- `video_state`: video_id, watched_at, watched_source (`app`, `manual`), vetoed_at.
+- `impression`: video_id, shown_at, feed_id, clicked (bool). Used for the refresh cooldown.
+- `quota_usage`: date, units_used, by_endpoint.
+- `oauth_token`: encrypted refresh token (key in `.env`).
+
+Every row that belongs to a person gets a `user_id` from day one (always 1 for now), so multi-user later does not need a rewrite.
+
+## 5. Feed algorithm
+
+Each feed of N videos (default 24) is built like this:
+
+1. **Candidate pool:** all known videos minus watched, vetoed, and those in **cooldown**.
+2. **Slots:** about `guest_share` (default 10%) of the slots go to guests. The rest go to subscriptions.
+3. **Pick a channel first, then a video.** Channels are drawn uniformly at random, without repeats inside a feed while possible. This stops big channels from crowding out small ones.
+4. **Pick a video within the channel**, weighted by age. The age is measured in *that channel's* upload rhythm:
+   `age_in_uploads = videos the channel has published since this one`
+   `weight = 0.5 ^ (age_in_uploads / half_life_uploads)`, plus a small floor so old gems can still appear.
+   A channel that uploads 3 times a day makes year-old videos rare. A channel that uploads monthly keeps them alive. `half_life_uploads` is in config and can be overridden per channel later.
+5. **Shuffle** the final list, keeping guests spread out (never at the top, never two in a row).
+
+**Refresh cooldown:** every video shown and not clicked gets an `impression`. It is excluded for `cooldown_hours` (default 72), then comes back with gradually recovering weight. This is not a ban: it just won't show the same thing right after you rejected it.
+
+**Watched:** marked automatically when played in-app past `watched_threshold` (default 70%), or manually ("I already saw this"). Can be undone.
+
+**Veto:** hides a video permanently. Can be undone from a "vetoed" list.
+
+## 6. Guests (discovery)
+
+Goal: useful, coherent, never invasive.
+
+- **Where candidates come from** (cheap, using data we already have):
+  1. *Featured channels*: channels your subscriptions list on their own channel page (`channelSections.list`, 1 unit per channel, refreshed weekly).
+  2. *Mentions and collaborations*: channels linked or @-mentioned in descriptions of your subscriptions' videos (no API cost).
+- **Coherence filter:** a candidate needs **at least 2 independent signals** (e.g. featured by 2 of your channels, or featured by 1 and mentioned by another). This filters out one-off sponsor links. The score is the number of distinct subscribed channels pointing at it.
+- **Which video:** from a guest's catalog, prefer its most-viewed, reasonably recent videos. You see its best work, not a random filler.
+- **Presentation:** a labelled card ("Guest · recommended by X and Y") with two actions:
+  - "Subscribe on YouTube": opens the channel. Once you subscribe, the next sync turns it into a normal channel.
+  - "Not interested": that channel never appears as a guest again.
+- **Limits:** guest share is configurable (0 turns guests off). A guest channel appears at most once per feed. Guests you skip often go into a long cooldown.
+- **Honest caveat:** how many good candidates this produces depends on how many of your channels feature or mention others. It is unproven; we will measure it in its phase before tuning.
+
+## 7. Google login (subscription sync)
+
+- One-time setup: create a free Google Cloud project, enable the YouTube Data API, create an API key and an OAuth client. **No billing account.**
+- The owner logs in once. The app stores the refresh token encrypted, so it can re-read subscriptions on a schedule (default every 6 h) and on demand.
+- **Known risk:** OAuth apps left in "Testing" mode get refresh tokens that expire after 7 days. Plan: set the app to "In production" without verification. That is allowed for personal use (up to 100 users); Google shows an "unverified app" warning at login, which the owner accepts. To be confirmed in Phase 1. Fallback: make subscriptions public on YouTube and read them with just the API key (no login).
+
+## 8. Quota estimate (< 100 channels)
+
+| Operation | Cost | Frequency | Est. units |
+|---|---|---|---|
+| Subscriptions list | 1 per 50 subs | every 6 h | ~10/day |
+| Catalog backfill (`playlistItems.list`) | 1 per 50 videos | once per channel | a few hundred, once |
+| Video details (`videos.list`) | 1 per 50 videos | once per new video batch | ~same as above |
+| New uploads | RSS, 0 | hourly | 0 |
+| Featured channels | 1 per channel | weekly | ~100/week |
+
+Expected steady state: well under 1% of the free daily quota. The numbers will be measured in Phase 2.
+
+## 9. Security & privacy
+
+- Secrets (API key, OAuth client secret, token-encryption key) only in `.env`, which is git-ignored. A `.env.example` holds placeholders.
+- The server listens on `127.0.0.1` only, until the mini-PC phase adds proper access control.
+- No personal data is sent anywhere except Google's own APIs, which the owner logs into.
+
+## 10. Future (not planned in detail)
+
+Session filters (to be designed by iterating), channel groups, per-channel tuning UI, Google Takeout history import, Docker on the mini-PC, TV/projector-friendly UI, multiple users.
