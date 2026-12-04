@@ -20,6 +20,16 @@ $shortcut.WorkingDirectory = $root
 $shortcut.WindowStyle = 7  # minimized: no PowerShell window flashing
 $shortcut.Description = "Start MyTube and open it in the browser"
 $icon = Join-Path $root "src\mytube\web\static\mytube.ico"
-if (Test-Path $icon) { $shortcut.IconLocation = $icon }
+if (Test-Path $icon) {
+  # Windows caches shortcut icons by file path, so a new logo would not show. Point the
+  # shortcut at a copy named after the icon's content: a new icon gets a new path.
+  $hash = (Get-FileHash $icon -Algorithm SHA256).Hash.Substring(0, 12).ToLower()
+  $iconDir = Join-Path $root "data\icons"
+  New-Item -ItemType Directory -Force $iconDir | Out-Null
+  Get-ChildItem $iconDir -Filter "mytube-*.ico" | Where-Object { $_.Name -ne "mytube-$hash.ico" } | Remove-Item
+  $copy = Join-Path $iconDir "mytube-$hash.ico"
+  Copy-Item $icon $copy -Force
+  $shortcut.IconLocation = "$copy,0"
+}
 $shortcut.Save()
 Write-Output "Shortcut created: $path"
