@@ -40,7 +40,9 @@ shelf_size = 8                 # Videos in "Continue watching" / "Watch later" o
 
 [guests]
 share = 0.1               # 1 in 10 feed cards is a guest channel (0 = no guests).
-min_signals = 2           # Recommended by at least 2 different creators you follow.
+min_signals = 2           # Recommended by at least 2 different creators you follow...
+wide_creator_links = 100  # ...but a creator pointing at more than 100 channels (e.g. a reaction
+                          # channel crediting what it reacts to) has a smaller vote: 100 / count.
 min_position = 4          # Never among the first 4 cards.
 refresh_days = 7          # Re-read featured channels / guest videos weekly.
 interval_hours = 24       # Run guest discovery once a day (only stale parts cost quota).

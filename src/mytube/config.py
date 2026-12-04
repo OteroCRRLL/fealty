@@ -99,8 +99,11 @@ class FeedSettings(BaseModel):
 class GuestSettings(BaseModel):
     # Share of feed cards given to guest channels (0 turns guests off).
     share: float = Field(default=0.1, ge=0, le=0.5)
-    # A guest needs this many independent recommendations (distinct creators).
-    min_signals: int = Field(default=2, ge=1)
+    # A guest needs this many recommendation votes (one per creator, see below).
+    min_signals: float = Field(default=2, gt=0)
+    # A creator pointing at more channels than this gets a proportionally smaller vote
+    # (a reaction channel credits everything it reacts to; that's not a recommendation).
+    wide_creator_links: int = Field(default=100, ge=1)
     # Guests never take the first cards of a feed.
     min_position: int = Field(default=4, ge=0)
     # Days between re-reading featured channels and refreshing a guest's videos.

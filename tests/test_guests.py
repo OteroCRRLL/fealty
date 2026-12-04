@@ -391,3 +391,39 @@ def test_guest_channel_not_repeated_within_a_session(
     for _ in range(3):
         second += [c.channel_id for c in feed.refresh("tab-12345678").cards if c.slot == SLOT_GUEST]
     assert sorted(second) == ["G1", "G2", "G3"]
+
+
+def test_creator_pointing_at_very_many_channels_has_a_smaller_vote(
+    sessions: sessionmaker[Session], clock: FakeClock
+) -> None:
+    """Regression (real data): a reaction channel pointed at 195 channels (the next one at 46)
+    and appeared on 53% of guest cards, mostly as one of only two recommenders."""
+    with sessions.begin() as s:
+        for cid in ("WIDE", "B", "C"):
+            s.add(Channel(id=cid, title=cid))
+            s.add(Subscription(user_id=1, channel_id=cid, active=True))
+        for i in range(8):  # WIDE points at 8 channels
+            s.add(
+                ChannelLink(source_channel_id="WIDE", target_channel_id=f"T{i}", kind=KIND_MENTION)
+            )
+        s.add(ChannelLink(source_channel_id="B", target_channel_id="T0", kind=KIND_MENTION))
+        s.add(ChannelLink(source_channel_id="B", target_channel_id="T1", kind=KIND_MENTION))
+        s.add(ChannelLink(source_channel_id="C", target_channel_id="T1", kind=KIND_MENTION))
+    guests = GuestService(sessions, GuestSettings(wide_creator_links=4), clock)
+    scores = {g.channel_id: g.score for g in guests.guests(qualified_only=False)}
+    assert scores["T0"] == 1.5  # WIDE (4/8 = 0.5) + B: not enough on its own
+    assert scores["T1"] == 2.5  # WIDE + B + C
+    assert [g.channel_id for g in guests.guests()] == ["T1"]
+    # With a high cap every creator votes 1, as before.
+    assert len(GuestService(sessions, GuestSettings(), clock).guests()) == 2
+
+
+def test_creators_are_drawn_by_their_vote() -> None:
+    guests = [_guest("FROM-WIDE", {"WIDE", "X"}), _guest("FROM-B", {"B", "Y"})]
+    videos = {g.channel_id: [_gv(f"v-{g.channel_id}", 1, 1)] for g in guests}
+    weights = {"WIDE": 0.1, "X": 0.1, "B": 1.0, "Y": 1.0}
+    picks = Counter(
+        choose_guests(guests, videos, 1, CFG, random.Random(s), NOW, weights)[0].channel_id
+        for s in range(2000)
+    )
+    assert 0.05 < picks["FROM-WIDE"] / 2000 < 0.15

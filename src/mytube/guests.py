@@ -6,7 +6,10 @@ Signals (see docs/architecture.md, section 6, and spike 4 in docs/spikes.md):
 
 Signals are counted per **creator**, not per channel: subscribed channels that feature each
 other (e.g. a main channel and its clips channel) are one creator, so they recommend once.
-A guest needs ``min_signals`` creators. Nothing here learns from what you watch.
+A creator who points at a huge number of channels (e.g. a reaction channel crediting every
+video it reacts to) is not recommending all of them: its vote is scaled down by
+``wide_creator_links / channels it points at`` (spike 4c). A guest needs ``min_signals`` votes.
+Nothing here learns from what you watch.
 """
 
 from __future__ import annotations
@@ -88,10 +91,12 @@ class Guest:
     groups: frozenset[str]  # ...grouped by creator
     dismissed: bool = False
     shown_count: int = 0
+    # Sum of its recommending creators' votes (each <= 1). None = one vote per creator.
+    votes: float | None = None
 
     @property
-    def score(self) -> int:
-        return len(self.groups)
+    def score(self) -> float:
+        return len(self.groups) if self.votes is None else self.votes
 
 
 @dataclass(frozen=True)
@@ -138,17 +143,22 @@ def choose_guests(
     cfg: GuestSettings,
     rng: random.Random,
     now: datetime,
+    group_weight: dict[str, float] | None = None,
 ) -> list[FeedPick]:
     """Up to ``n`` guest picks, one channel at most once.
 
-    A recommending creator is drawn uniformly first, then one of the guests it recommends
+    A recommending creator is drawn first (uniformly, or by ``group_weight``, its vote),
+    then one of the guests it recommends
     (weighted by score, halved every ``skip_half_life`` feeds it was shown without being
     opened). So one creator who mentions many channels doesn't fill the guest slots.
     """
     eligible = {g.channel_id: g for g in guests if videos.get(g.channel_id) and not g.dismissed}
     picks: list[FeedPick] = []
     while len(picks) < n and eligible:
-        group = rng.choice(sorted({grp for g in eligible.values() for grp in g.groups}))
+        group_options = sorted({grp for g in eligible.values() for grp in g.groups})
+        group = rng.choices(
+            group_options, weights=[(group_weight or {}).get(grp, 1.0) for grp in group_options]
+        )[0]
         options = sorted(
             (g for g in eligible.values() if group in g.groups), key=lambda g: g.channel_id
         )
@@ -194,6 +204,12 @@ class GuestService:
 
     def guests(self, include_dismissed: bool = False, qualified_only: bool = True) -> list[Guest]:
         """Candidates, best first. By default only qualified, not dismissed ones."""
+        return self._load(include_dismissed, qualified_only)[0]
+
+    def _load(
+        self, include_dismissed: bool, qualified_only: bool
+    ) -> tuple[list[Guest], dict[str, float]]:
+        """(guests, vote of each recommending creator)."""
         with self._sessions() as s:
             subscribed = self._subscribed(s)
             groups = self._groups(s, subscribed)
@@ -212,23 +228,33 @@ class GuestService:
                     select(Channel.id, Channel.title).where(Channel.id.in_(list(sources)))
                 ).all()
             )
+        # A creator's vote: 1, scaled down if it points at more than wide_creator_links channels.
+        pointed: dict[str, set[str]] = defaultdict(set)
+        for target, srcs in sources.items():
+            for src in srcs:
+                pointed[groups[src]].add(target)
+        cap = self.settings.wide_creator_links
+        group_vote = {grp: min(1.0, cap / len(targets)) for grp, targets in pointed.items()}
         result = []
         for cid, srcs in sources.items():
             pref = prefs.get(cid)
+            creator_groups_of = frozenset(groups[src] for src in srcs)
             guest = Guest(
                 channel_id=cid,
                 title=titles.get(cid),
                 sources=frozenset(srcs),
-                groups=frozenset(groups[src] for src in srcs),
+                groups=creator_groups_of,
                 dismissed=pref is not None and pref.dismissed_at is not None,
                 shown_count=pref.shown_count if pref else 0,
+                votes=round(sum(group_vote[grp] for grp in creator_groups_of), 2),
             )
             if qualified_only and guest.score < self.settings.min_signals:
                 continue
             if guest.dismissed and not include_dismissed:
                 continue
             result.append(guest)
-        return sorted(result, key=lambda g: (-g.score, g.title or "", g.channel_id))
+        result.sort(key=lambda g: (-g.score, g.title or "", g.channel_id))
+        return result, group_vote
 
     def recommenders(self, channel_ids: Iterable[str]) -> dict[str, list[str]]:
         """Guest channel -> titles of the creators recommending it (one per creator)."""
@@ -272,7 +298,7 @@ class GuestService:
         """
         if n <= 0:
             return []
-        guests = self.guests()
+        guests, group_vote = self._load(include_dismissed=False, qualified_only=True)
         if session_counts and guests:
             fewest = min(session_counts.get(g.channel_id, 0) for g in guests)
             guests = [g for g in guests if session_counts.get(g.channel_id, 0) == fewest]
@@ -289,7 +315,7 @@ class GuestService:
             ):
                 if vid not in excluded:
                     videos[cid].append(GuestVideo(vid, published, views))
-        return choose_guests(guests, videos, n, self.settings, rng, now)
+        return choose_guests(guests, videos, n, self.settings, rng, now, group_vote)
 
     # --- user actions --------------------------------------------------------------------
 
