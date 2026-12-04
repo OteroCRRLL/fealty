@@ -21,7 +21,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube import __version__, db
+from mytube import __version__, db, overrides
 from mytube.catalog import RssClient, channel_stats
 from mytube.clock import Clock, utcnow
 from mytube.config import Settings
@@ -75,6 +75,9 @@ NOTICES: dict[str, tuple[str, str]] = {
     "rss_started": ("ok", "Checking for new uploads. Reload the page in a moment."),
     "guests_started": ("ok", "Looking for guest channels. Reload the page in a minute."),
     "not_connected": ("warn", "Connect with Google first."),
+    "settings_saved": ("ok", "Saved. The next Refresh of the feed uses the new values."),
+    "settings_reset": ("ok", "Back to the values of config.toml."),
+    "settings_invalid": ("bad", "Some values are not valid. Nothing was saved."),
     "unknown_channel": ("bad", "Unknown channel."),
     "quota": ("bad", "Daily API quota reached. It resets at midnight Pacific Time."),
 }
@@ -124,6 +127,9 @@ def create_app(
     clock: Clock = utcnow,
     start_scheduler: bool = True,
 ) -> FastAPI:
+    # config.toml (+ .env) values, before the Settings page's changes: "Reset" goes back here.
+    defaults = settings.model_copy(deep=True)
+    overrides.apply_saved(settings)
     engine = db.make_engine(settings.database.path)
     sessions = sessionmaker(engine, expire_on_commit=False)
     own_http = http is None
@@ -393,6 +399,42 @@ def create_app(
         with contextlib.suppress(UnknownVideoError):
             actions[action]()
         return RedirectResponse(_safe_next(next_url), status_code=303)
+
+    # --- settings page ---------------------------------------------------------------------
+
+    def settings_page(
+        request: Request, notice: str | None, errors: dict[str, str] | None = None
+    ) -> HTMLResponse:
+        context = {
+            "rows": overrides.form_values(settings),
+            "defaults": dict(
+                (f"{f.section}.{f.key}", value) for f, value in overrides.form_values(defaults)
+            ),
+            "notice": NOTICES.get(notice or ""),
+            "errors": errors or {},
+        }
+        status_code = 400 if errors else 200
+        return templates.TemplateResponse(
+            request, "settings.html", context, status_code=status_code
+        )
+
+    @app.get("/settings", response_class=HTMLResponse)
+    def settings_get(request: Request, notice: str | None = None) -> HTMLResponse:
+        return settings_page(request, notice)
+
+    @app.post("/settings", response_model=None)
+    async def settings_post(request: Request) -> Response:
+        form = {k: str(v) for k, v in (await request.form()).items()}
+        try:
+            overrides.save(settings, defaults, overrides.parse_form(form))
+        except overrides.OverrideError as exc:
+            return settings_page(request, "settings_invalid", exc.errors)
+        return RedirectResponse("/settings?notice=settings_saved", status_code=303)
+
+    @app.post("/settings/reset")
+    def settings_reset() -> RedirectResponse:
+        overrides.reset(settings, defaults)
+        return RedirectResponse("/settings?notice=settings_reset", status_code=303)
 
     @app.get("/library", response_class=HTMLResponse)
     def library_page(request: Request) -> HTMLResponse:

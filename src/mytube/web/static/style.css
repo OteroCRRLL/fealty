@@ -64,3 +64,16 @@ main { padding: 1.5rem; }
 .card.guest .thumb { outline: 2px dashed #8250df; outline-offset: 2px; }
 .badge-inline { background: #8250df; color: #fff; font-size: .7rem; padding: .05rem .35rem; border-radius: 4px; margin-right: .25rem; }
 button.link { background: none; border: none; padding: 0; color: #0969da; text-decoration: underline; font: inherit; cursor: pointer; }
+
+/* Settings page */
+.settings { max-width: 50rem; }
+.settings fieldset { border: 1px solid #ddd; border-radius: 8px; margin-bottom: 1rem; background: #fff; }
+.settings legend { font-weight: 600; padding: 0 .3rem; }
+.settings label { display: grid; grid-template-columns: 16rem 7rem 1fr; gap: .75rem; align-items: baseline;
+                  padding: .4rem 0; border-bottom: 1px solid #f0f0f0; }
+.settings label:last-child { border-bottom: none; }
+.settings input[aria-invalid] { border-color: #cf222e; }
+.settings .reset { margin-top: 1rem; }
+.notice { padding: .5rem 1rem; border-radius: 6px; }
+.notice.ok { background: #dafbe1; } .notice.warn { background: #fff8c5; } .notice.bad { background: #ffebe9; }
+.bad-text { color: #cf222e; grid-column: 2 / 4; }

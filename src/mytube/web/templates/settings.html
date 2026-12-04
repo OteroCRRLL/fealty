@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · MyTube</title>
+  <link rel="icon" href="/static/favicon.png">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1><a href="/">MyTube</a></h1>
+    <a href="/">&larr; Back to the feed</a>
+    <span class="spacer"></span>
+    <a href="/library">Library</a>
+    <a href="/status">Status &amp; channels</a>
+  </header>
+  <main class="settings">
+    {% if notice %}<p class="notice {{ notice[0] }}">{{ notice[1] }}</p>{% endif %}
+    <form method="post" action="/settings">
+      {% set titles = {"feed": "Feed", "guests": "Guests", "player": "Player"} %}
+      {% for section, items in rows | groupby("0.section") %}
+        <fieldset>
+          <legend>{{ titles[section] }}</legend>
+          {% for field, value in items %}
+            {% set name = field.section ~ "." ~ field.key %}
+            <label>
+              <span class="name">{{ field.label }}</span>
+              <span class="input">
+                <input name="{{ name }}" value="{{ value }}" inputmode="decimal" size="6"
+                       {% if errors.get(name) %}aria-invalid="true"{% endif %}>
+                {% if field.percent %}%{% endif %}
+              </span>
+              <span class="muted">{{ field.help }}
+                {% if defaults[name] != value %}<em>(default {{ defaults[name] }}{% if field.percent %}%{% endif %})</em>{% endif %}
+              </span>
+              {% if errors.get(name) %}<span class="bad-text">{{ errors[name] }}</span>{% endif %}
+            </label>
+          {% endfor %}
+        </fieldset>
+      {% endfor %}
+      <button>Save</button>
+    </form>
+    <form method="post" action="/settings/reset" class="reset">
+      <button title="Forget the changes made here and use config.toml">Reset to defaults</button>
+    </form>
+    <p class="muted">Other options (sync intervals, quota budget…) live in <code>config.toml</code>.</p>
+  </main>
+</body>
+</html>
