@@ -5,6 +5,9 @@
 {% for card in result.cards %}
   {% include "feed_card.html" %}
 {% endfor %}
+{% if result.filters_exhausted %}
+  <p class="muted filters-note">{% if result.cards %}That's all{% else %}Nothing left{% endif %} for these filters in this session. Change or clear the filters for more.</p>
+{% endif %}
 {% if result.released_session %}
   <p class="muted">You have seen everything in this session, so videos can repeat from now on.</p>
 {% endif %}

@@ -18,7 +18,7 @@ import logging
 import random
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -289,12 +289,13 @@ class GuestService:
         rng: random.Random,
         now: datetime,
         session_counts: Counter[str] | None = None,
+        allows: Callable[[datetime, int | None], bool] | None = None,
     ) -> list[FeedPick]:
         """Guest picks for a new feed, skipping ``excluded`` videos.
 
         ``session_counts`` says how often each guest channel was shown in this session: only
         the least shown ones are eligible, so every guest is shown once before any repeats
-        (round after round).
+        (round after round). ``allows`` (session filters) tests (published_at, duration).
         """
         if n <= 0:
             return []
@@ -306,14 +307,20 @@ class GuestService:
             return []
         videos: dict[str, list[GuestVideo]] = defaultdict(list)
         with self._sessions() as s:
-            for vid, cid, published, views in s.execute(
-                select(Video.id, Video.channel_id, Video.published_at, Video.view_count).where(
+            for vid, cid, published, views, duration in s.execute(
+                select(
+                    Video.id,
+                    Video.channel_id,
+                    Video.published_at,
+                    Video.view_count,
+                    Video.duration_seconds,
+                ).where(
                     Video.channel_id.in_([g.channel_id for g in guests]),
                     Video.available.is_(True),
                     Video.live_content == "none",
                 )
             ):
-                if vid not in excluded:
+                if vid not in excluded and (allows is None or allows(published, duration)):
                     videos[cid].append(GuestVideo(vid, published, views))
         return choose_guests(guests, videos, n, self.settings, rng, now, group_vote)
 

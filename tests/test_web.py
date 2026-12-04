@@ -417,3 +417,19 @@ def test_icons_are_served_and_linked(client: TestClient) -> None:
     assert png.content[:8] == b"\x89PNG\r\n\x1a\n"
     for page in ("/", "/library", "/settings", "/status"):
         assert 'rel="icon" href="/static/favicon.png"' in client.get(page).text, page
+
+
+def test_feed_filters_from_query(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)  # 5 videos of 10:30 published 2026-11-01
+    page = client.get("/").text
+    assert 'id="filters"' in page
+    assert "Short (under 15 min)" in page
+    long_only = client.get("/feed/new?session=tab-12345678&duration=long").text
+    assert 'class="card' not in long_only
+    assert "Nothing left for these filters" in long_only
+    short = client.get("/feed/new?session=tab-12345678&duration=short").text
+    assert short.count('<article class="card') == 5
+    # Unknown values are ignored instead of failing.
+    assert (
+        client.get("/feed/new?session=tab-other123&duration=zzz&new_only=maybe").status_code == 200
+    )

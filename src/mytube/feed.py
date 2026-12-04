@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from mytube.config import FeedSettings
+from mytube.config import FeedSettings, FilterSettings
 
 SLOT_FRESH = "fresh"
 SLOT_REGULAR = "regular"
@@ -189,3 +189,50 @@ def place_guests(
     positions = {start + c + i: guests[i] for i, c in enumerate(chosen)}
     regular = iter(picks)
     return [positions[i] if i in positions else next(regular) for i in range(total)]
+
+
+DURATION_ANY = "any"
+DURATION_SHORT = "short"
+DURATION_MEDIUM = "medium"
+DURATION_LONG = "long"
+DURATIONS = (DURATION_ANY, DURATION_SHORT, DURATION_MEDIUM, DURATION_LONG)
+
+
+@dataclass(frozen=True)
+class SessionFilters:
+    """What the user wants right now. Never stored: only this tab's feeds use them."""
+
+    duration: str = DURATION_ANY
+    new_only: bool = False
+
+    @classmethod
+    def parse(cls, duration: str | None, new_only: str | bool | None) -> SessionFilters:
+        """From request parameters; anything unknown means "no filter"."""
+        d = duration if duration in DURATIONS else DURATION_ANY
+        flag = new_only if isinstance(new_only, bool) else (new_only or "") in ("1", "true", "on")
+        return cls(d, flag)
+
+    @property
+    def active(self) -> bool:
+        return self.duration != DURATION_ANY or self.new_only
+
+    def allows(
+        self,
+        published_at: datetime,
+        duration_seconds: int | None,
+        now: datetime,
+        cfg: FilterSettings,
+        fresh_days: float,
+    ) -> bool:
+        if self.new_only and published_at < now - timedelta(days=fresh_days):
+            return False
+        if self.duration == DURATION_ANY:
+            return True
+        if duration_seconds is None:
+            return False  # unknown length can't match a length filter
+        minutes = duration_seconds / 60
+        if self.duration == DURATION_SHORT:
+            return minutes < cfg.short_max_minutes
+        if self.duration == DURATION_LONG:
+            return minutes > cfg.long_min_minutes
+        return cfg.short_max_minutes <= minutes <= cfg.long_min_minutes

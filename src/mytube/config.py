@@ -122,6 +122,14 @@ class GuestSettings(BaseModel):
     max_handle_lookups: int = Field(default=200, ge=0)
 
 
+class FilterSettings(BaseModel):
+    """Session filters ("today I want…"). Only the thresholds live here."""
+
+    # "Short" videos last less than this; "long" ones more than long_min_minutes.
+    short_max_minutes: int = Field(default=15, ge=1)
+    long_min_minutes: int = Field(default=40, ge=1)
+
+
 class PlayerSettings(BaseModel):
     # A video counts as watched once this share of it has been played.
     watched_threshold: float = Field(default=0.7, gt=0, le=1)
@@ -151,6 +159,7 @@ class Settings(BaseSettings):
     feed: FeedSettings = FeedSettings()
     player: PlayerSettings = PlayerSettings()
     guests: GuestSettings = GuestSettings()
+    filters: FilterSettings = FilterSettings()
 
     @property
     def oauth_redirect_uri(self) -> str:

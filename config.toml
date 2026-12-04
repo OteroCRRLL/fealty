@@ -52,6 +52,11 @@ videos_per_guest = 50     # Recent uploads downloaded per guest channel.
 skip_half_life = 5        # Every 5 feeds shown without opening it, a guest weighs half.
 max_handle_lookups = 200  # Max @handle lookups (1 unit each) per run.
 
+[filters]
+short_max_minutes = 15  # Session filter "Short": under 15 minutes.
+long_min_minutes = 40   # Session filter "Long": over 40 minutes ("Medium" is in between).
+# The "Only new" filter uses [feed] fresh_days.
+
 [logging]
 dir = "logs"
 file_name = "mytube.log"

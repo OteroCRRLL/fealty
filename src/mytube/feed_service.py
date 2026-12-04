@@ -21,11 +21,12 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from mytube.clock import Clock, utcnow
-from mytube.config import FeedSettings
+from mytube.config import FeedSettings, FilterSettings
 from mytube.feed import (
     SLOT_FRESH,
     SLOT_GUEST,
     FeedPick,
+    SessionFilters,
     build_feed,
     pick_replacement,
     place_guests,
@@ -74,6 +75,8 @@ class FeedResult:
     index: int
     total: int
     released_session: bool = False
+    # Session filters are on and fewer videos than a full feed match them.
+    filters_exhausted: bool = False
 
 
 def _check_session(session_id: str) -> None:
@@ -91,7 +94,9 @@ class FeedService:
         user_id: int = DEFAULT_USER_ID,
         hidden: Callable[[], set[str]] | None = None,
         guests: GuestService | None = None,
+        filters: FilterSettings | None = None,
     ) -> None:
+        self._filter_settings = filters or FilterSettings()
         self._guests = guests
         self._sessions = session_factory
         # Videos never to show (watched or vetoed), provided by the library.
@@ -103,12 +108,12 @@ class FeedService:
 
     # --- public API ----------------------------------------------------------------------
 
-    def current(self, session_id: str) -> FeedResult:
+    def current(self, session_id: str, filters: SessionFilters | None = None) -> FeedResult:
         """The feed on screen for this session; a new one if the session has none yet."""
         _check_session(session_id)
         feed_ids = self._feed_ids(session_id)
         if not feed_ids:
-            return self.refresh(session_id)
+            return self.refresh(session_id, filters)
         return self._load(session_id, feed_ids[-1], feed_ids)
 
     def view(self, session_id: str, index: int) -> FeedResult:
@@ -119,26 +124,35 @@ class FeedService:
             raise FeedNotFoundError(index)
         return self._load(session_id, feed_ids[index - 1], feed_ids)
 
-    def refresh(self, session_id: str) -> FeedResult:
-        """A brand-new feed, excluding everything shown in this session."""
+    def refresh(self, session_id: str, filters: SessionFilters | None = None) -> FeedResult:
+        """A brand-new feed, excluding everything shown in this session.
+
+        With session ``filters`` on, videos that don't match are left out; if too few match,
+        the feed is short (the session is not started over, see ``filters_exhausted``).
+        """
         _check_session(session_id)
+        filters = filters or SessionFilters()
         start = time.perf_counter()
         now = self._clock()
         boosted = self.boosted_channels()
         with self._sessions() as s:
-            catalog = rank_catalog(self._catalog_rows(s))
+            rows = self._catalog_rows(s)
             shown, fresh_done, guests_done = self._session_shown(s, session_id)
-        hidden = self._hidden()
+        # Ranks come from the whole catalog; filtered-out videos are just excluded.
+        catalog = rank_catalog((vid, cid, published) for vid, cid, published, _ in rows)
+        hidden = self._hidden() | self._filtered_out(rows, filters, now)
 
         # Guests first: the slots they can't fill (too few guests) go to regular videos.
         guest_picks: list[FeedPick] = []
         if self._guests is not None:
             slots = round(self._settings.size * self._guests.settings.share)
-            guest_picks = self._guests.pick(shown | hidden, slots, self._rng, now, guests_done)
+            guest_picks = self._guests.pick(
+                shown | hidden, slots, self._rng, now, guests_done, self._allows(filters, now)
+            )
         cfg = self._settings.model_copy(update={"size": self._settings.size - len(guest_picks)})
         picks = build_feed(catalog, shown | hidden, boosted, now, cfg, self._rng, fresh_done)
         released = False
-        if len(picks) < cfg.size and shown:
+        if len(picks) < cfg.size and shown and not filters.active:
             # The session has seen (almost) everything: start over instead of a short feed.
             released = True
             self._forget_session(session_id)
@@ -152,7 +166,13 @@ class FeedService:
             for position, pick in enumerate(picks):
                 s.add(self._impression(session_id, feed_id, pick, position, now))
         feed_ids = self._feed_ids(session_id)
-        result = self._load(session_id, feed_id, feed_ids, released=released)
+        result = self._load(
+            session_id,
+            feed_id,
+            feed_ids,
+            released=released,
+            filters_exhausted=filters.active and len(picks) < self._settings.size,
+        )
         log.info(
             "feed generated",
             extra={
@@ -164,17 +184,29 @@ class FeedService:
                 "candidates": sum(len(v) for v in catalog.values()),
                 "session_shown": len(shown),
                 "released_session": released,
+                "filters": {"duration": filters.duration, "new_only": filters.new_only},
                 "duration_ms": round((time.perf_counter() - start) * 1000, 1),
             },
         )
         return result
 
-    def open_video(self, session_id: str, feed_id: str, video_id: str) -> FeedCard | None:
+    def open_video(
+        self,
+        session_id: str,
+        feed_id: str,
+        video_id: str,
+        filters: SessionFilters | None = None,
+    ) -> FeedCard | None:
         """Record that a video was opened and put a new one in its place in that feed."""
-        return self.replace_video(session_id, feed_id, video_id, opened=True)
+        return self.replace_video(session_id, feed_id, video_id, opened=True, filters=filters)
 
     def replace_video(
-        self, session_id: str, feed_id: str, video_id: str, opened: bool = False
+        self,
+        session_id: str,
+        feed_id: str,
+        video_id: str,
+        opened: bool = False,
+        filters: SessionFilters | None = None,
     ) -> FeedCard | None:
         """Put a new video in the place of ``video_id`` in that feed (opened, watched, vetoed).
 
@@ -215,11 +247,11 @@ class FeedService:
                     )
                 )
             )
-            catalog = rank_catalog(self._catalog_rows(s))
+            rows = self._catalog_rows(s)
+            catalog = rank_catalog((vid, cid, published) for vid, cid, published, _ in rows)
             shown, _, _ = self._session_shown(s, session_id)
-            pick = pick_replacement(
-                catalog, shown | self._hidden(), channels_in_feed, self._settings, self._rng
-            )
+            excluded = shown | self._hidden() | self._filtered_out(rows, filters, now)
+            pick = pick_replacement(catalog, excluded, channels_in_feed, self._settings, self._rng)
             if pick is not None:
                 s.add(self._impression(session_id, feed_id, pick, position, now))
         if opened_guest and self._guests is not None:
@@ -274,12 +306,32 @@ class FeedService:
             shown_at=now,
         )
 
-    def _catalog_rows(self, s: Session) -> list[tuple[str, str, datetime]]:
-        """Feed-eligible videos of subscribed channels."""
+    def _allows(
+        self, filters: SessionFilters, now: datetime
+    ) -> Callable[[datetime, int | None], bool] | None:
+        """The filters as a test on (published_at, duration), or None if they're off."""
+        if not filters.active:
+            return None
+        cfg, days = self._filter_settings, self._settings.fresh_days
+        return lambda published, duration: filters.allows(published, duration, now, cfg, days)
+
+    def _filtered_out(
+        self,
+        rows: list[tuple[str, str, datetime, int | None]],
+        filters: SessionFilters | None,
+        now: datetime,
+    ) -> set[str]:
+        allows = self._allows(filters or SessionFilters(), now)
+        if allows is None:
+            return set()
+        return {vid for vid, _, published, duration in rows if not allows(published, duration)}
+
+    def _catalog_rows(self, s: Session) -> list[tuple[str, str, datetime, int | None]]:
+        """Feed-eligible videos of subscribed channels: (id, channel, published, duration)."""
         return [
-            (vid, cid, published)
-            for vid, cid, published in s.execute(
-                select(Video.id, Video.channel_id, Video.published_at)
+            (vid, cid, published, duration)
+            for vid, cid, published, duration in s.execute(
+                select(Video.id, Video.channel_id, Video.published_at, Video.duration_seconds)
                 .join(Subscription, Subscription.channel_id == Video.channel_id)
                 .where(
                     Subscription.user_id == self._user_id,
@@ -331,7 +383,12 @@ class FeedService:
             )
 
     def _load(
-        self, session_id: str, feed_id: str, feed_ids: list[str], released: bool = False
+        self,
+        session_id: str,
+        feed_id: str,
+        feed_ids: list[str],
+        released: bool = False,
+        filters_exhausted: bool = False,
     ) -> FeedResult:
         with self._sessions() as s:
             rows = s.execute(
@@ -346,7 +403,7 @@ class FeedService:
             ).all()
         cards = self._cards([(v, slot, pos) for v, slot, pos in rows], self.boosted_channels())
         index = feed_ids.index(feed_id) + 1 if feed_id in feed_ids else len(feed_ids)
-        return FeedResult(feed_id, cards, index, len(feed_ids), released)
+        return FeedResult(feed_id, cards, index, len(feed_ids), released, filters_exhausted)
 
     def _cards(self, rows: list[tuple[str, str, int]], boosted: set[str]) -> list[FeedCard]:
         ids = [video_id for video_id, _, _ in rows]

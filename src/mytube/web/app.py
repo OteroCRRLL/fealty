@@ -25,6 +25,7 @@ from mytube import __version__, db, overrides
 from mytube.catalog import RssClient, channel_stats
 from mytube.clock import Clock, utcnow
 from mytube.config import Settings
+from mytube.feed import SessionFilters
 from mytube.feed_service import (
     FeedNotFoundError,
     FeedResult,
@@ -145,7 +146,14 @@ def create_app(
     templates.env.filters["views"] = format_views
     templates.env.filters["names"] = format_names
     library = LibraryService(sessions, settings.player, clock)
-    feed = FeedService(sessions, settings.feed, clock, hidden=library.hidden_ids, guests=guests)
+    feed = FeedService(
+        sessions,
+        settings.feed,
+        clock,
+        hidden=library.hidden_ids,
+        guests=guests,
+        filters=settings.filters,
+    )
 
     def is_connected() -> bool:
         return google is not None and google.store.status().connected
@@ -275,6 +283,8 @@ def create_app(
             "connected": is_connected(),
             "google_problem": google_problem,
             "continue_watching": library.continue_watching(shelf),
+            "filter_settings": settings.filters,
+            "fresh_days": settings.feed.fresh_days,
             "watch_later": library.watch_later(shelf),
         }
         return templates.TemplateResponse(request, "feed.html", context)
@@ -289,12 +299,18 @@ def create_app(
         return templates.TemplateResponse(request, "feed_items.html", {"result": result})
 
     @app.get("/feed/current", response_class=HTMLResponse)
-    def feed_current(request: Request, session: str = "") -> HTMLResponse:
-        return render_feed(request, lambda: feed.current(session))
+    def feed_current(
+        request: Request, session: str = "", duration: str = "", new_only: str = ""
+    ) -> HTMLResponse:
+        filters = SessionFilters.parse(duration, new_only)
+        return render_feed(request, lambda: feed.current(session, filters))
 
     @app.get("/feed/new", response_class=HTMLResponse)
-    def feed_new(request: Request, session: str = "") -> HTMLResponse:
-        return render_feed(request, lambda: feed.refresh(session))
+    def feed_new(
+        request: Request, session: str = "", duration: str = "", new_only: str = ""
+    ) -> HTMLResponse:
+        filters = SessionFilters.parse(duration, new_only)
+        return render_feed(request, lambda: feed.refresh(session, filters))
 
     @app.get("/feed/view", response_class=HTMLResponse)
     def feed_view(request: Request, session: str = "", index: int = 0) -> HTMLResponse:
@@ -306,9 +322,13 @@ def create_app(
         session: Annotated[str, Form()] = "",
         feed_id: Annotated[str, Form()] = "",
         video_id: Annotated[str, Form()] = "",
+        duration: Annotated[str, Form()] = "",
+        new_only: Annotated[str, Form()] = "",
     ) -> Response:
         try:
-            card = feed.open_video(session, feed_id, video_id)
+            card = feed.open_video(
+                session, feed_id, video_id, SessionFilters.parse(duration, new_only)
+            )
         except InvalidSessionError, FeedNotFoundError:
             return Response(status_code=400)
         if card is None:
@@ -322,6 +342,8 @@ def create_app(
         feed_id: Annotated[str, Form()] = "",
         video_id: Annotated[str, Form()] = "",
         action: Annotated[str, Form()] = "",
+        duration: Annotated[str, Form()] = "",
+        new_only: Annotated[str, Form()] = "",
     ) -> Response:
         """Buttons on a feed card. Watched/hide replace the card; later just saves it."""
         try:
@@ -339,7 +361,9 @@ def create_app(
                 guests.set_dismissed(found[0].channel_id, True)
             else:
                 return Response(status_code=400)
-            card = feed.replace_video(session, feed_id, video_id)
+            card = feed.replace_video(
+                session, feed_id, video_id, filters=SessionFilters.parse(duration, new_only)
+            )
         except InvalidSessionError, FeedNotFoundError, UnknownVideoError:
             return Response(status_code=400)
         if card is None:

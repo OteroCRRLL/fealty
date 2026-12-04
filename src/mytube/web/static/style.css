@@ -77,3 +77,10 @@ button.link { background: none; border: none; padding: 0; color: #0969da; text-d
 .notice { padding: .5rem 1rem; border-radius: 6px; }
 .notice.ok { background: #dafbe1; } .notice.warn { background: #fff8c5; } .notice.bad { background: #ffebe9; }
 .bad-text { color: #cf222e; grid-column: 2 / 4; }
+
+/* Session filters */
+.filters { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center; margin-bottom: 1rem;
+           padding: .5rem .75rem; border: 1px solid #ddd; border-radius: 8px; background: #fff; font-size: .9rem; }
+.filters.active { border-color: #1f6f78; background: #e6f4f5; }
+.filters select { font: inherit; }
+.filters-note { grid-column: 1 / -1; }
