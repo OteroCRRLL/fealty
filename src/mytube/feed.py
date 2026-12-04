@@ -141,3 +141,25 @@ def build_feed(
 
     rng.shuffle(picks)
     return picks
+
+
+def pick_replacement(
+    catalog: Catalog,
+    excluded: set[str],
+    channels_in_feed: set[str],
+    cfg: FeedSettings,
+    rng: random.Random,
+) -> FeedPick | None:
+    """One video to take the place of an opened one: a regular pick, preferably from a
+    channel that isn't already in the feed. None if nothing is left."""
+    remaining = {
+        cid: left
+        for cid, videos in catalog.items()
+        if (left := [v for v in videos if v.video_id not in excluded])
+    }
+    if not remaining:
+        return None
+    options = sorted(cid for cid in remaining if cid not in channels_in_feed) or sorted(remaining)
+    channel_id = rng.choice(options)
+    video = pick_in_channel(remaining[channel_id], cfg, rng)
+    return FeedPick(video.video_id, channel_id, SLOT_REGULAR)

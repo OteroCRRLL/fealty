@@ -141,3 +141,8 @@ class Impression(Base):
     video_id: Mapped[str] = mapped_column(ForeignKey("video.id", ondelete="CASCADE"))
     slot: Mapped[str] = mapped_column(String(16))  # "fresh" | "regular"
     shown_at: Mapped[datetime] = mapped_column(default=utcnow)
+    # Place in the feed grid (a replacement takes the place of the video it replaces).
+    position: Mapped[int] = mapped_column(default=0)
+    opened_at: Mapped[datetime | None]
+    # Set when the video was opened and another one took its place in the same feed.
+    replaced_at: Mapped[datetime | None]
