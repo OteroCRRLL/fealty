@@ -104,7 +104,14 @@ Goal: useful, coherent, never invasive.
   - "Subscribe on YouTube": opens the channel. Once you subscribe, the next sync turns it into a normal channel.
   - "Not interested": that channel never appears as a guest again.
 - **Limits:** guest share is configurable (0 turns guests off). A guest channel appears at most once per feed. Guests skipped across many sessions get a lower score.
-- **Honest caveat:** how many good candidates this produces depends on how many of your channels feature or mention others. It is unproven; we will measure it in its phase before tuning.
+- **Measured (spike 4):** 50 guests from 36 subscriptions. About 10 of them are brands or sponsors; "Not interested" removes them.
+- **Implementation as built (phase 5):**
+  - *Signals per creator.* Subscribed channels that feature each other (a main channel and its clips channel) count as one creator.
+  - *Cost.* Handles are looked up (1 unit) only when mentioned by enough creators, and only once (`handle_lookup`). Discovery runs daily but only re-reads what is older than a week: ~180 units the first time, then about 0.
+  - *Guest videos.* Each guest gets its 50 most recent long-form videos (`guest_videos_at`). That is not a full catalog, so subscribing later still downloads everything.
+  - *Choosing.* Draw a recommending creator uniformly, then one of its guests (weighted by score, and halved every 5 feeds the guest was shown without being opened). One creator who mentions everybody doesn't fill the guest slots.
+  - *Within a session.* Every guest is shown once before any repeats (round after round).
+  - *Feed slots.* Guests are picked first. Slots they can't fill go to regular videos.
 
 ## 7. Google login (subscription sync)
 

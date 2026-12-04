@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (one-off measurement script: long report lines are fine)
 """Phase 5 spike: how many guest-channel candidates do the owner's subscriptions produce?
 
 Signals measured:
@@ -107,25 +108,40 @@ def main() -> int:
 
     qualified = {ch for ch, sc in score.items() if sc >= MIN_SIGNALS}
     print(f"subscribed channels: {len(subs)}; with featured channels: {with_sections}")
-    print(f"featured candidates: {len(featured)}; mentioned (links + resolved handles): {len(mentions)}")
-    print(f"handles mentioned by >= {MIN_SIGNALS} channels: {sum(len(b) >= MIN_SIGNALS for b in handles.values())}, resolved: {len(resolved)}, already subscribed: {sum(c in subs for c in resolved.values())}")
+    print(
+        f"featured candidates: {len(featured)}; mentioned (links + resolved handles): {len(mentions)}"
+    )
+    print(
+        f"handles mentioned by >= {MIN_SIGNALS} channels: {sum(len(b) >= MIN_SIGNALS for b in handles.values())}, resolved: {len(resolved)}, already subscribed: {sum(c in subs for c in resolved.values())}"
+    )
     dist = collections.Counter(min(sc, 5) for sc in score.values())
-    print("candidates by distinct recommending channels 1/2/3/4/5+:", [dist[i] for i in range(1, 6)])
+    print(
+        "candidates by distinct recommending channels 1/2/3/4/5+:", [dist[i] for i in range(1, 6)]
+    )
     print(f"qualified (>= {MIN_SIGNALS} signals): {len(qualified)}")
     both = sum(1 for ch in qualified if ch in featured and ch in mentions)
-    print(f"  from featured only: {sum(1 for ch in qualified if ch not in mentions)}, mentions only: {sum(1 for ch in qualified if ch not in featured)}, both: {both}")
+    print(
+        f"  from featured only: {sum(1 for ch in qualified if ch not in mentions)}, mentions only: {sum(1 for ch in qualified if ch not in featured)}, both: {both}"
+    )
 
     names = {}
     ids = sorted(qualified)
     for i in range(0, len(ids), 50):
-        body = yt.get("channels.list", {"part": "snippet,statistics", "id": ",".join(ids[i : i + 50])})
+        body = yt.get(
+            "channels.list", {"part": "snippet,statistics", "id": ",".join(ids[i : i + 50])}
+        )
         for item in body.get("items", []):
-            names[item["id"]] = (item["snippet"]["title"], int(item["statistics"].get("videoCount", 0)))
+            names[item["id"]] = (
+                item["snippet"]["title"],
+                int(item["statistics"].get("videoCount", 0)),
+            )
     print("\nscore  repet  videos  channel  (recommended by)")
     for ch in sorted(qualified, key=lambda c: (-score[c], repetitiveness(c))):
         title, count = names.get(ch, ("?", 0))
         by = sorted(subs[c] for c in featured.get(ch, set()) | set(mentions.get(ch, {})))
-        print(f"{score[ch]:>5}  {repetitiveness(ch):>5.2f}  {count:>6}  {title[:30]:<30} ({', '.join(by)[:70]})")
+        print(
+            f"{score[ch]:>5}  {repetitiveness(ch):>5.2f}  {count:>6}  {title[:30]:<30} ({', '.join(by)[:70]})"
+        )
     print(f"\nAPI units spent: {yt.units_spent}")
     return 0
 

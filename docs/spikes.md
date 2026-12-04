@@ -85,3 +85,18 @@ Findings:
 - **"Repetitiveness"** (the share of a channel's videos that mention the candidate) does **not** separate sponsors: every candidate scored ≤ 0.09. The idea is dropped.
 - **Signals that are not independent:** sister channels of one creator count twice. For example, DougDoug + DougDougDoug recommend DougDoug Clips, and zanny + too zanny recommend three zanny.
 - **One subscription dominates:** Asmongold TV appears in 30 of the 56. Its catalog is very large, so it mentions a lot of channels.
+
+### Spike 4b — Guests as built, on a copy of the real database (2026-12-04)
+
+| Measure | Value |
+|---|---|
+| First discovery run | 178 units, 45.7 s; 50 guests of 551 candidates; 2,472 guest videos |
+| Creator grouping | removed the "sister channel" guests (56 → 50 before dismissals) |
+| 30 refreshes in one session (24 cards) | 2 guest cards per feed, never in the first 4 cards |
+| Repetition, before the session rule (30 separate sessions) | Manscaped in 8 of 30 feeds, BaityBait in 6 |
+| Repetition, after the session rule (one session, 60 refreshes) | refreshes 1–25: 50 distinct; 26–50: 50 distinct; 51–60: 20 distinct |
+| Feed generation time | median 0.45–0.65 s (guest choice ~30 ms of it) |
+
+Bug found by this measurement: once every guest had been shown in a session, the
+"no repeats" rule stopped applying (one guest in two consecutive feeds). Fixed with
+per-session counts (rounds), with a regression test.
