@@ -19,7 +19,9 @@
     <h2>{{ video.title }}</h2>
     <div class="meta">
       <a href="https://www.youtube.com/channel/{{ video.channel_id }}" target="_blank" rel="noopener">{{ channel_title }}</a>
-      &middot; {{ video.view_count | views }} &middot; {{ video.published_at | ago }}
+      &middot; <span id="stat-views">{{ video.view_count | views }}</span>
+      <span id="stat-likes-wrap"{% if video.like_count is none %} hidden{% endif %}>&middot; <span class="likes" title="Likes">♥ <span id="stat-likes">{{ video.like_count | count }}</span></span></span>
+      &middot; {{ video.published_at | ago }}
       {% if video.duration_seconds %}&middot; {{ video.duration_seconds | duration }}{% endif %}
       {% if resume_at %}&middot; <span id="resumed">resumed at {{ resume_at | duration }}</span>{% endif %}
     </div>
@@ -59,9 +61,77 @@
         <div class="description">{{ video.description }}</div>
       </details>
     {% endif %}
+
+    <section class="comments" id="comments" data-video="{{ video.id }}">
+      <div class="comments-head">
+        <h3>Comments{% if video.comment_count is not none %} <span class="muted" id="stat-comments">{{ video.comment_count | count }}</span>{% else %} <span class="muted" id="stat-comments"></span>{% endif %}</h3>
+        <div class="sort" role="group" aria-label="Sort comments">
+          <button type="button" data-order="relevance" class="on">Top</button>
+          <button type="button" data-order="time">Newest</button>
+        </div>
+      </div>
+      <div id="comment-list" aria-live="polite"><p class="muted">Loading comments…</p></div>
+    </section>
   </main>
 {% endblock %}
 {% block scripts %}
+  <script>
+    // Live statistics and comments: fetched after the page is shown, so it never waits on them.
+    (() => {
+      const id = document.getElementById("comments").dataset.video;
+      const base = `/watch/${encodeURIComponent(id)}`;
+      fetch(`${base}/stats`).then((r) => (r.ok ? r.json() : null)).then((s) => {
+        if (!s) return;
+        if (s.views) document.getElementById("stat-views").textContent = s.views;
+        if (s.likes) {
+          document.getElementById("stat-likes").textContent = s.likes;
+          document.getElementById("stat-likes-wrap").hidden = false;
+        }
+        document.getElementById("stat-comments").textContent = s.comments || "";
+      }).catch(() => {});
+
+      const list = document.getElementById("comment-list");
+      let order = "relevance";
+      async function fragment(path, params) {
+        const response = await fetch(`${base}/${path}?${new URLSearchParams(params)}`);
+        const holder = document.createElement("div");
+        holder.innerHTML = response.ok ? await response.text() : '<p class="muted">Couldn\'t load the comments.</p>';
+        return holder;
+      }
+      async function loadComments(page = "") {
+        const holder = await fragment("comments", { order, page });
+        if (!page) list.replaceChildren(...holder.childNodes);
+        else list.append(...holder.childNodes);
+      }
+      list.addEventListener("click", async (event) => {
+        const more = event.target.closest(".more-comments");
+        if (more) {
+          more.disabled = true;
+          more.textContent = "Loading…";
+          await loadComments(more.dataset.page);
+          more.remove();
+          return;
+        }
+        const replies = event.target.closest(".more-replies");
+        if (replies) {
+          replies.disabled = true;
+          replies.textContent = "Loading…";
+          const holder = await fragment("replies", { parent: replies.dataset.parent, page: replies.dataset.page || "" });
+          const box = replies.parentElement;
+          if (!replies.dataset.page) box.replaceChildren(...holder.childNodes);  // replace the preview
+          else { replies.remove(); box.append(...holder.childNodes); }
+        }
+      });
+      document.querySelectorAll("#comments .sort button").forEach((b) => b.addEventListener("click", () => {
+        if (b.dataset.order === order) return;
+        order = b.dataset.order;
+        document.querySelectorAll("#comments .sort button").forEach((x) => x.classList.toggle("on", x === b));
+        list.innerHTML = '<p class="muted">Loading comments…</p>';
+        loadComments();
+      }));
+      loadComments();
+    })();
+  </script>
 
   {% if video.embeddable %}
   <script>

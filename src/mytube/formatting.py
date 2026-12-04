@@ -48,6 +48,16 @@ def format_views(count: int | None) -> str:
     return f"{count} view{'s' if count != 1 else ''}"
 
 
+def format_count(count: int | None) -> str:
+    """1234 -> '1.2K', 3400000 -> '3.4M'; '' when unknown."""
+    if count is None:
+        return ""
+    for size, suffix in ((1_000_000_000, "B"), (1_000_000, "M"), (1_000, "K")):
+        if count >= size:
+            return f"{count / size:.1f}".rstrip("0").rstrip(".") + suffix
+    return str(count)
+
+
 def format_names(names: list[str] | tuple[str, ...], shown: int = 2) -> str:
     """ "A", "A and B", "A, B and 3 more"."""
     names = list(names)

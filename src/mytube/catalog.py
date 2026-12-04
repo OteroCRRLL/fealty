@@ -70,6 +70,8 @@ class VideoDetails:
     embeddable: bool
     live_content: str
     had_live_details: bool
+    like_count: int | None = None
+    comment_count: int | None = None
 
 
 def _best_thumbnail(thumbnails: dict[str, Any]) -> str | None:
@@ -80,13 +82,30 @@ def _best_thumbnail(thumbnails: dict[str, Any]) -> str | None:
     return None
 
 
+@dataclass(frozen=True)
+class VideoStats:
+    views: int | None
+    likes: int | None  # None when the creator hides it
+    comments: int | None  # None when comments are turned off
+
+
+def parse_statistics(item: dict[str, Any]) -> VideoStats:
+    stats = item.get("statistics", {})
+
+    def number(key: str) -> int | None:
+        value = stats.get(key)
+        return int(value) if value is not None else None
+
+    return VideoStats(number("viewCount"), number("likeCount"), number("commentCount"))
+
+
 def parse_video(item: dict[str, Any]) -> VideoDetails | None:
     snippet = item.get("snippet", {})
     published = parse_api_time(snippet.get("publishedAt"))
     if not item.get("id") or published is None:
         log.warning("video without id or publish date", extra={"video_id": item.get("id")})
         return None
-    views = item.get("statistics", {}).get("viewCount")
+    stats = parse_statistics(item)
     return VideoDetails(
         id=item["id"],
         title=snippet.get("title", ""),
@@ -94,10 +113,12 @@ def parse_video(item: dict[str, Any]) -> VideoDetails | None:
         published_at=published,
         duration_seconds=parse_duration(item.get("contentDetails", {}).get("duration")),
         thumbnail_url=_best_thumbnail(snippet.get("thumbnails", {})),
-        view_count=int(views) if views is not None else None,
+        view_count=stats.views,
         embeddable=bool(item.get("status", {}).get("embeddable", True)),
         live_content=snippet.get("liveBroadcastContent", "none"),
         had_live_details="liveStreamingDetails" in item,
+        like_count=stats.likes,
+        comment_count=stats.comments,
     )
 
 
@@ -167,6 +188,8 @@ def upsert_videos(
         row.duration_seconds = v.duration_seconds
         row.thumbnail_url = v.thumbnail_url
         row.view_count = v.view_count
+        row.like_count = v.like_count
+        row.comment_count = v.comment_count
         row.embeddable = v.embeddable
         row.live_content = v.live_content
         row.had_live_details = v.had_live_details

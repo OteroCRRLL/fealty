@@ -48,6 +48,9 @@ class Video(Base):
     duration_seconds: Mapped[int | None]
     thumbnail_url: Mapped[str | None] = mapped_column(String(500))
     view_count: Mapped[int | None]
+    # None when hidden by the creator or not downloaded yet (videos older than migration 0009).
+    like_count: Mapped[int | None]
+    comment_count: Mapped[int | None]
     embeddable: Mapped[bool] = mapped_column(default=True)
     # "none" | "live" | "upcoming" (YouTube's liveBroadcastContent).
     live_content: Mapped[str] = mapped_column(String(16), default="none")

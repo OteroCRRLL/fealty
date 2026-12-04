@@ -1,0 +1,44 @@
+{#- Fragment loaded by the video page: a page of comments, or of replies to one comment. -#}
+{% macro comment_body(c) %}
+  {% if c.author_avatar %}<img class="c-avatar" src="{{ c.author_avatar }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="c-avatar"></span>{% endif %}
+  <div class="c-main">
+    <div class="c-head">
+      <span class="c-author{% if c.by_creator %} creator{% endif %}">{{ c.author }}</span>
+      {% if c.published_at %}<span class="muted">{{ c.published_at | ago }}{% if c.edited %} (edited){% endif %}</span>{% endif %}
+    </div>
+    <div class="c-text">{{ c.text }}</div>
+    {% if c.likes %}<div class="c-likes muted" title="Likes">♥ {{ c.likes | count }}</div>{% endif %}
+  </div>
+{% endmacro %}
+{% if problem %}
+  <p class="muted comments-problem">{{ problem }}</p>
+{% elif result.threads is defined %}
+  {% for t in result.threads.items %}
+    <article class="comment">
+      {{ comment_body(t.comment) }}
+      {% if t.reply_count %}
+        <details class="c-replies">
+          <summary>{{ t.reply_count }} repl{{ "y" if t.reply_count == 1 else "ies" }}</summary>
+          <div class="c-reply-list">
+            {% if t.replies | length >= t.reply_count %}
+              {% for r in t.replies %}<article class="comment reply">{{ comment_body(r) }}</article>{% endfor %}
+            {% else %}
+              {#- YouTube sends only the first few replies along with the thread: load them all. -#}
+              <button type="button" class="link more-replies" data-parent="{{ t.comment.id }}">Load the replies</button>
+            {% endif %}
+          </div>
+        </details>
+      {% endif %}
+    </article>
+  {% else %}
+    {% if not request.query_params.get("page") %}<p class="muted">No comments yet.</p>{% endif %}
+  {% endfor %}
+  {% if result.threads.next_page %}
+    <button type="button" class="more-comments" data-page="{{ result.threads.next_page }}">Load more comments</button>
+  {% endif %}
+{% elif result.replies is defined %}
+  {% for r in result.replies.items %}<article class="comment reply">{{ comment_body(r) }}</article>{% endfor %}
+  {% if result.replies.next_page %}
+    <button type="button" class="link more-replies" data-parent="{{ result.parent }}" data-page="{{ result.replies.next_page }}">More replies</button>
+  {% endif %}
+{% endif %}

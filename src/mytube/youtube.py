@@ -24,6 +24,8 @@ ENDPOINT_COSTS: dict[str, int] = {
     "playlistItems.list": 1,
     "videos.list": 1,
     "channelSections.list": 1,
+    "commentThreads.list": 1,
+    "comments.list": 1,
 }
 
 _QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"}

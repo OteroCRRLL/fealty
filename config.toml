@@ -58,6 +58,9 @@ short_max_minutes = 15  # Session filter "Short": under 15 minutes.
 long_min_minutes = 40   # Session filter "Long": over 40 minutes ("Medium" is in between).
 # The "Only new" filter uses [feed] fresh_days.
 
+[comments]
+page_size = 20  # Comments per page on the video page; each page costs 1 API unit.
+
 [logging]
 dir = "logs"
 file_name = "mytube.log"

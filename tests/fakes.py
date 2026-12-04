@@ -90,6 +90,8 @@ def video_item(
     embeddable: bool = True,
     live: str = "none",
     live_details: bool = False,
+    likes: int | None = None,
+    comments: int | None = None,
 ) -> dict:
     item: dict[str, Any] = {
         "id": video_id,
@@ -104,6 +106,10 @@ def video_item(
         "status": {"embeddable": embeddable},
         "statistics": {} if views is None else {"viewCount": str(views)},
     }
+    if likes is not None:
+        item["statistics"]["likeCount"] = str(likes)
+    if comments is not None:
+        item["statistics"]["commentCount"] = str(comments)
     if live_details:
         item["liveStreamingDetails"] = {"actualStartTime": published}
     return item
@@ -167,3 +173,41 @@ def mock_rss(
     return router.get(RSS_FEED_URL, params__contains={"playlist_id": playlist_id}).mock(
         return_value=response
     )
+
+
+COMMENT_THREADS_URL = f"{API_BASE}/commentThreads"
+COMMENTS_URL = f"{API_BASE}/comments"
+
+
+def comment(
+    comment_id: str,
+    text: str = "Nice video",
+    author: str = "Someone",
+    author_channel: str = "UCfan",
+    likes: int = 0,
+    published: str = "2026-11-20T10:00:00Z",
+    updated: str | None = None,
+) -> dict:
+    return {
+        "id": comment_id,
+        "snippet": {
+            "authorDisplayName": author,
+            "authorProfileImageUrl": f"https://yt3.ggpht.com/{author_channel}",
+            "authorChannelId": {"value": author_channel},
+            "textOriginal": text,
+            "textDisplay": text,
+            "likeCount": likes,
+            "publishedAt": published,
+            "updatedAt": updated or published,
+        },
+    }
+
+
+def comment_thread(top: dict, total_replies: int = 0, replies: list[dict] | None = None) -> dict:
+    item: dict[str, Any] = {
+        "id": top["id"],
+        "snippet": {"topLevelComment": top, "totalReplyCount": total_replies},
+    }
+    if replies:
+        item["replies"] = {"comments": replies}
+    return item

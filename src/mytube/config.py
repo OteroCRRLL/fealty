@@ -133,6 +133,13 @@ class FilterSettings(BaseModel):
     long_min_minutes: int = Field(default=40, ge=1)
 
 
+class CommentSettings(BaseModel):
+    """Comments on the video page: read-only, fetched when a video is opened, never stored."""
+
+    # Comments per page ("Load more" asks for the next one). 1 API unit per page.
+    page_size: int = Field(default=20, ge=1, le=100)
+
+
 class PlayerSettings(BaseModel):
     # A video counts as watched once this share of it has been played.
     watched_threshold: float = Field(default=0.7, gt=0, le=1)
@@ -163,6 +170,7 @@ class Settings(BaseSettings):
     player: PlayerSettings = PlayerSettings()
     guests: GuestSettings = GuestSettings()
     filters: FilterSettings = FilterSettings()
+    comments: CommentSettings = CommentSettings()
 
     @property
     def oauth_redirect_uri(self) -> str:

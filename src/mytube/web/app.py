@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -15,7 +16,7 @@ from typing import Annotated
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, Form, Request, Response
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
@@ -24,6 +25,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from mytube import __version__, db, overrides
 from mytube.catalog import RssClient, channel_stats
 from mytube.clock import Clock, utcnow
+from mytube.comments import ORDER_TOP, REASON_DISABLED, CommentService
 from mytube.config import Settings
 from mytube.feed import SessionFilters
 from mytube.feed_service import (
@@ -32,7 +34,13 @@ from mytube.feed_service import (
     FeedService,
     InvalidSessionError,
 )
-from mytube.formatting import format_ago, format_duration, format_names, format_views
+from mytube.formatting import (
+    format_ago,
+    format_count,
+    format_duration,
+    format_names,
+    format_views,
+)
 from mytube.google_auth import (
     Credentials,
     GoogleOAuth,
@@ -82,6 +90,14 @@ NOTICES: dict[str, tuple[str, str]] = {
     "unknown_channel": ("bad", "Unknown channel."),
     "quota": ("bad", "Daily API quota reached. It resets at midnight Pacific Time."),
 }
+
+
+# Page tokens and comment ids from the API: letters, digits and a few symbols.
+_TOKEN_RE = re.compile(r"^[A-Za-z0-9_.=-]{0,300}$")
+
+
+def _token_ok(value: str) -> bool:
+    return bool(_TOKEN_RE.match(value))
 
 
 @dataclass(frozen=True)
@@ -154,6 +170,7 @@ def create_app(
     templates.env.filters["ago"] = lambda value: format_ago(value, clock())
     templates.env.filters["views"] = format_views
     templates.env.filters["names"] = format_names
+    templates.env.filters["count"] = format_count
 
     def sidebar() -> dict[str, object]:
         """Data for the sidebar on every page: channels, quota, sync and Google login."""
@@ -458,6 +475,84 @@ def create_app(
             "player": settings.player,
         }
         return templates.TemplateResponse(request, "watch.html", context)
+
+    comments = (
+        CommentService(google.youtube, sessions, settings.comments, clock) if google else None
+    )
+
+    def _comments_call(
+        request: Request, video_id: str, fetch: Callable[[CommentService, str], object]
+    ) -> HTMLResponse:
+        """Run a comments API call and render the result, or a short message instead."""
+        found = library.video(video_id)
+        if found is None:
+            return HTMLResponse("Unknown video.", status_code=404)
+        context: dict[str, object] = {"video_id": video_id}
+        if comments is None:
+            context["problem"] = "MyTube is not connected to Google."
+        else:
+            try:
+                context["result"] = fetch(comments, found[0].channel_id)
+            except QuotaBudgetExceededError, QuotaExhaustedError:
+                context["problem"] = "No API quota left today: comments are back tomorrow."
+            except YouTubeApiError as exc:
+                if exc.reason == REASON_DISABLED:
+                    context["problem"] = "Comments are turned off for this video."
+                else:
+                    log.warning("comments failed", extra={"video_id": video_id, "error": str(exc)})
+                    context["problem"] = "Couldn't load the comments."
+            except httpx.HTTPError as exc:
+                log.warning("comments failed", extra={"video_id": video_id, "error": str(exc)})
+                context["problem"] = "Couldn't load the comments."
+        return templates.TemplateResponse(request, "comments.html", context)
+
+    @app.get("/watch/{video_id}/comments", response_class=HTMLResponse)
+    def watch_comments(
+        request: Request, video_id: str, order: str = ORDER_TOP, page: str = ""
+    ) -> HTMLResponse:
+        if not _token_ok(page):
+            return HTMLResponse("Bad page.", status_code=400)
+        return _comments_call(
+            request,
+            video_id,
+            lambda svc, channel: {
+                "threads": svc.threads(video_id, channel, order, page or None),
+                "order": order,
+            },
+        )
+
+    @app.get("/watch/{video_id}/replies", response_class=HTMLResponse)
+    def watch_replies(request: Request, video_id: str, parent: str, page: str = "") -> HTMLResponse:
+        if not _token_ok(page) or not _token_ok(parent) or not parent:
+            return HTMLResponse("Bad request.", status_code=400)
+        return _comments_call(
+            request,
+            video_id,
+            lambda svc, channel: {
+                "replies": svc.replies(parent, channel, page or None),
+                "parent": parent,
+            },
+        )
+
+    @app.get("/watch/{video_id}/stats")
+    def watch_stats(video_id: str) -> JSONResponse:
+        """Current views, likes and comment count, fetched when the page opens (1 unit)."""
+        if comments is None or library.video(video_id) is None:
+            return JSONResponse({}, status_code=404)
+        try:
+            stats = comments.refresh_stats(video_id)
+        except (QuotaBudgetExceededError, YouTubeApiError, httpx.HTTPError) as exc:
+            log.warning("stats failed", extra={"video_id": video_id, "error": str(exc)})
+            return JSONResponse({}, status_code=503)
+        if stats is None:
+            return JSONResponse({}, status_code=404)
+        return JSONResponse(
+            {
+                "views": format_views(stats.views),
+                "likes": format_count(stats.likes),
+                "comments": format_count(stats.comments),
+            }
+        )
 
     @app.post("/watch/{video_id}/progress")
     def watch_progress(
