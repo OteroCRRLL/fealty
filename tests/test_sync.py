@@ -9,6 +9,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from mytube.catalog import RssClient
 from mytube.config import QuotaSettings, Settings, SyncSettings
 from mytube.google_auth import Credentials, GoogleOAuth, TokenStore
 from mytube.models import Channel, Subscription, SyncRun
@@ -46,7 +47,9 @@ def service(
     oauth = GoogleOAuth(google_settings.google, google_settings.oauth_redirect_uri, http)
     quota = QuotaTracker(sessions, QuotaSettings(daily_budget=100), clock)
     yt = YouTubeClient(http, Credentials(oauth, store), quota)
-    return SyncService(sessions, yt, SyncSettings(subscriptions_interval_hours=6), clock)
+    return SyncService(
+        sessions, yt, RssClient(http), SyncSettings(subscriptions_interval_hours=6), clock
+    )
 
 
 def test_parse_api_time_to_naive_utc() -> None:

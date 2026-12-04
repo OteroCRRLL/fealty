@@ -72,3 +72,98 @@ def mock_subscriptions(router: respx.Router, pages: list[list[dict]]) -> respx.R
 
 def mock_token(router: respx.Router, *responses: httpx.Response) -> respx.Route:
     return router.post(TOKEN_URL).mock(side_effect=list(responses))
+
+
+# --- Catalogs ------------------------------------------------------------------------------
+
+PLAYLIST_ITEMS_URL = f"{API_BASE}/playlistItems"
+VIDEOS_URL = f"{API_BASE}/videos"
+RSS_FEED_URL = "https://www.youtube.com/feeds/videos.xml"
+
+
+def video_item(
+    video_id: str,
+    title: str | None = None,
+    published: str = "2026-11-01T10:00:00Z",
+    duration: str = "PT10M30S",
+    views: int | None = 1000,
+    embeddable: bool = True,
+    live: str = "none",
+    live_details: bool = False,
+) -> dict:
+    item: dict[str, Any] = {
+        "id": video_id,
+        "snippet": {
+            "title": title or f"Video {video_id}",
+            "description": f"Description of {video_id}",
+            "publishedAt": published,
+            "liveBroadcastContent": live,
+            "thumbnails": {"medium": {"url": f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"}},
+        },
+        "contentDetails": {"duration": duration},
+        "status": {"embeddable": embeddable},
+        "statistics": {} if views is None else {"viewCount": str(views)},
+    }
+    if live_details:
+        item["liveStreamingDetails"] = {"actualStartTime": published}
+    return item
+
+
+def mock_playlist(router: respx.Router, playlist_id: str, video_ids: list[str]) -> respx.Route:
+    """Serve a playlist's items, 50 per page, linked with page tokens."""
+    pages = [video_ids[i : i + 50] for i in range(0, len(video_ids), 50)] or [[]]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        token = request.url.params.get("pageToken")
+        index = int(token[1:]) if token else 0
+        body: dict[str, Any] = {
+            "items": [{"contentDetails": {"videoId": v}} for v in pages[index]],
+            "pageInfo": {"totalResults": len(video_ids)},
+        }
+        if index + 1 < len(pages):
+            body["nextPageToken"] = f"p{index + 1}"
+        return httpx.Response(200, json=body)
+
+    return router.get(PLAYLIST_ITEMS_URL, params__contains={"playlistId": playlist_id}).mock(
+        side_effect=handler
+    )
+
+
+def mock_missing_playlist(router: respx.Router, playlist_id: str) -> respx.Route:
+    return router.get(PLAYLIST_ITEMS_URL, params__contains={"playlistId": playlist_id}).mock(
+        return_value=api_error(404, "playlistNotFound")
+    )
+
+
+def mock_videos(router: respx.Router, items: list[dict]) -> respx.Route:
+    """videos.list returns the requested ids that exist in ``items``."""
+    by_id = {item["id"]: item for item in items}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        ids = request.url.params["id"].split(",")
+        return httpx.Response(200, json={"items": [by_id[i] for i in ids if i in by_id]})
+
+    return router.get(VIDEOS_URL).mock(side_effect=handler)
+
+
+def rss_feed(video_ids: list[str]) -> httpx.Response:
+    entries = "".join(
+        f"<entry><yt:videoId>{v}</yt:videoId><title>{v}</title></entry>" for v in video_ids
+    )
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" '
+        'xmlns="http://www.w3.org/2005/Atom">'
+        f"{entries}</feed>"
+    )
+    return httpx.Response(200, text=xml, headers={"content-type": "application/atom+xml"})
+
+
+def mock_rss(
+    router: respx.Router, playlist_id: str, response: httpx.Response | list[str]
+) -> respx.Route:
+    if isinstance(response, list):
+        response = rss_feed(response)
+    return router.get(RSS_FEED_URL, params__contains={"playlist_id": playlist_id}).mock(
+        return_value=response
+    )
