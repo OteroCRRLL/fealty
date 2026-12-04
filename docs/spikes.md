@@ -63,3 +63,25 @@ Copy of the owner's database (36 channels, 47,630 videos), default settings, fee
 | Fresh slots per refresh | ~7 for 8 refreshes, then 2–3 | 7, 7, 4, then 0 (news first, then the catalog) |
 
 The remaining spread matches pure chance: each channel is in a feed with probability 24/36, so ~13.3 ± 2.1 over 20 feeds.
+
+## Spike 4 — Guest candidates from the owner's subscriptions (2026-12-04)
+
+Script: `scripts/spike_guests.py`. Cost: 83 API units (36 channelSections + 43 handle lookups + 2 channel details), 0 €.
+
+| Measure | Value |
+|---|---|
+| Subscribed channels / with featured channels | 36 / 23 |
+| Candidates from featured channels | 52 |
+| Candidates from mentions (channel links + resolved @handles) | 518 |
+| @handles mentioned by ≥ 2 channels / resolved / already subscribed | 45 / 43 / 4 |
+| Candidates by recommending channels 1 / 2 / 3 / 4 / 5+ | 497 / 49 / 5 / 1 / 1 |
+| Qualified (≥ 2 signals) | 56 (featured only 2, mentions only 51, both 3) |
+
+Findings:
+
+- **Mentions are the main source** (51 of 56). Featured channels are rarely shared by two subscriptions.
+- **Most qualified candidates are real creators** in the owner's niches (gaming, Spanish tech/science creators).
+- **Noise, about 10 of 56:** sponsors and brand or game channels (Manscaped with 5 channels, Diablo, World of Warcraft, SEGA, Genshin Impact, Zenless Zone Zero, game ads).
+- **"Repetitiveness"** (the share of a channel's videos that mention the candidate) does **not** separate sponsors: every candidate scored ≤ 0.09. The idea is dropped.
+- **Signals that are not independent:** sister channels of one creator count twice. For example, DougDoug + DougDougDoug recommend DougDoug Clips, and zanny + too zanny recommend three zanny.
+- **One subscription dominates:** Asmongold TV appears in 30 of the 56. Its catalog is very large, so it mentions a lot of channels.
