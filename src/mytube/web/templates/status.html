@@ -1,31 +1,9 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MyTube · Status</title>
-  <link rel="icon" href="/static/favicon.png">
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
-    section { border: 1px solid #ddd; border-radius: 8px; padding: .5rem 1rem 1rem; margin-bottom: 1rem; }
-    .notice { padding: .6rem 1rem; border-radius: 6px; margin-bottom: 1rem; }
-    .notice.ok { background: #dafbe1; } .notice.warn { background: #fff8c5; } .notice.bad { background: #ffebe9; }
-    .ok { color: #1a7f37; } .bad { color: #cf222e; } .muted { color: #666; font-size: .9rem; }
-    form { display: inline; }
-    button, .button { font: inherit; padding: .35rem .8rem; cursor: pointer; }
-    table { border-collapse: collapse; width: 100%; margin-top: .75rem; }
-    td, th { padding: .25rem .5rem; text-align: left; border-bottom: 1px solid #eee; }
-    td.num { text-align: right; font-variant-numeric: tabular-nums; }
-    table.channels img { width: 28px; height: 28px; border-radius: 50%; display: block; }
-    .warn-text { color: #9a6700; }
-    .star { border: none; background: none; font-size: 1.2rem; padding: 0 .3rem; color: #999; }
-    .star.on { color: #d4a72c; }
-    code { background: #f4f4f4; padding: 0 .25rem; }
-  </style>
-</head>
-<body>
-  <h1>MyTube · Status</h1>
-  <p><a href="/">← Back to the feed</a> &middot; <a href="/library">Library</a></p>
+{% extends "base.html" %}
+{% block title %}Status · MyTube{% endblock %}
+{% block body_class %}page-status{% endblock %}
+{% block body %}
+<main class="page narrow">
+  <h1 class="page-title">Status &amp; channels</h1>
 
   {% if notice %}<div class="notice {{ notice[0] }}">{{ notice[1] }}</div>{% endif %}
 
@@ -149,5 +127,5 @@
   <p class="muted">v{{ status.version }} &middot; database
     {% if status.db_ok %}<span class="ok">OK</span>{% else %}<span class="bad">NOT REACHABLE</span>{% endif %}
     (revision {{ status.db_revision }}) &middot; log: {{ status.log_file }}</p>
-</body>
-</html>
+</main>
+{% endblock %}

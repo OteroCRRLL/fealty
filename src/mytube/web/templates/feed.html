@@ -1,26 +1,17 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MyTube</title>
-  <link rel="icon" href="/static/favicon.png">
-  <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-  <header class="top">
-    <h1><a href="/">MyTube</a></h1>
-    <span class="spacer"></span>
+{% extends "base.html" %}
+{% block title %}MyTube{% endblock %}
+{% block body_class %}page-feed{% endblock %}
+{% block header_right %}
     {% if connected %}
-      <button id="prev" type="button" title="Previous feed of this session" disabled>&larr;</button>
-      <span id="position" class="muted"></span>
-      <button id="next" type="button" title="Next feed of this session" disabled>&rarr;</button>
-      <button id="refresh" type="button">Refresh</button>
+      <div class="feed-nav" role="group" aria-label="Feeds of this session">
+        <button id="prev" type="button" class="btn icon" title="Previous feed of this session" disabled>&larr;</button>
+        <span id="position" class="muted"></span>
+        <button id="next" type="button" class="btn icon" title="Next feed of this session" disabled>&rarr;</button>
+      </div>
+      <button id="refresh" type="button" class="btn primary">Refresh</button>
     {% endif %}
-    <a href="/library">Library</a>
-    <a href="/settings">Settings</a>
-    <a href="/status">Status &amp; channels</a>
-  </header>
+{% endblock %}
+{% block body %}
   <main>
     {% if connected %}
       {% if continue_watching %}
@@ -55,6 +46,8 @@
       </div>
     {% endif %}
   </main>
+{% endblock %}
+{% block scripts %}
   {% if connected %}
   <script>
     // One session per browser tab. The feed on screen stays until Refresh: leaving the page
@@ -191,5 +184,4 @@
     window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
   </script>
   {% endif %}
-</body>
-</html>
+{% endblock %}

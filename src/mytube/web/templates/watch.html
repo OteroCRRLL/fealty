@@ -1,19 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ video.title }} · MyTube</title>
-  <link rel="icon" href="/static/favicon.png">
-  <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-  <header class="top">
-    <h1><a href="/">MyTube</a></h1>
-    <a href="/" id="back">&larr; Back to the feed</a>
-    <span class="spacer"></span>
-    <a href="/library">Library</a>
-  </header>
+{% extends "base.html" %}
+{% block title %}{{ video.title }} · MyTube{% endblock %}
+{% block body_class %}page-watch{% endblock %}
+{% block header_left %}
+    <a href="/" id="back" class="back">&larr; Back to the feed</a>
+{% endblock %}
+{% block body %}
   <main class="watch">
     <div class="player-box">
       {% if video.embeddable %}<div id="player"></div>{% endif %}
@@ -69,6 +60,8 @@
       </details>
     {% endif %}
   </main>
+{% endblock %}
+{% block scripts %}
 
   {% if video.embeddable %}
   <script>
@@ -154,5 +147,4 @@
     document.head.appendChild(api);
   </script>
   {% endif %}
-</body>
-</html>
+{% endblock %}

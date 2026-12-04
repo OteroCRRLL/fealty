@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}MyTube{% endblock %}</title>
+  <link rel="icon" href="/static/favicon.png">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <header class="top">
+    <a class="logo" href="/" aria-label="MyTube: back to the feed">{% include "logo.html" %}</a>
+    {% block header_left %}{% endblock %}
+    <span class="spacer"></span>
+    {% block header_right %}{% endblock %}
+    <nav class="nav" aria-label="Pages">
+      {% for href, label in [("/", "Feed"), ("/library", "Library"), ("/settings", "Settings"), ("/status", "Status & channels")] %}
+        <a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+  {% block body %}{% endblock %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>
