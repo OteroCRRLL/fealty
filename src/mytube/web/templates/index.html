@@ -5,25 +5,78 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MyTube</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
-    dt { font-weight: 600; margin-top: .75rem; }
-    dd { margin: 0; font-family: ui-monospace, monospace; }
-    .ok { color: #1a7f37; }
-    .bad { color: #cf222e; }
+    body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+    section { border: 1px solid #ddd; border-radius: 8px; padding: .5rem 1rem 1rem; margin-bottom: 1rem; }
+    .notice { padding: .6rem 1rem; border-radius: 6px; margin-bottom: 1rem; }
+    .notice.ok { background: #dafbe1; } .notice.warn { background: #fff8c5; } .notice.bad { background: #ffebe9; }
+    .ok { color: #1a7f37; } .bad { color: #cf222e; } .muted { color: #666; font-size: .9rem; }
+    form { display: inline; }
+    button, .button { font: inherit; padding: .35rem .8rem; cursor: pointer; }
+    ul.channels { list-style: none; padding: 0; columns: 2; }
+    ul.channels li { display: flex; align-items: center; gap: .5rem; margin: .25rem 0; break-inside: avoid; }
+    ul.channels img { width: 28px; height: 28px; border-radius: 50%; }
+    code { background: #f4f4f4; padding: 0 .25rem; }
   </style>
 </head>
 <body>
-  <h1>MyTube is running</h1>
-  <p>Phase 0: foundations. The feed arrives in later phases.</p>
-  <dl>
-    <dt>Version</dt><dd>{{ status.version }}</dd>
-    <dt>Config file</dt><dd>{{ status.config_file or "(defaults, no config.toml found)" }}</dd>
-    <dt>Database</dt>
-    <dd>
-      {% if status.db_ok %}<span class="ok">OK</span>{% else %}<span class="bad">NOT REACHABLE</span>{% endif %}
-      &middot; {{ status.db_path }} &middot; revision {{ status.db_revision }}
-    </dd>
-    <dt>Log file</dt><dd>{{ status.log_file }}</dd>
-  </dl>
+  <h1>MyTube</h1>
+
+  {% if notice %}<div class="notice {{ notice[0] }}">{{ notice[1] }}</div>{% endif %}
+
+  <section>
+    <h2>Google</h2>
+    {% if google_problem == "missing" %}
+      <p class="bad">Google is not configured yet.</p>
+      <p>Follow <code>docs/setup-google.md</code>, put the values in <code>.env</code> and restart the app.
+         The redirect URI to register is <code>{{ redirect_uri }}</code>.</p>
+    {% elif google_problem == "bad_key" %}
+      <p class="bad"><code>MYTUBE_GOOGLE__TOKEN_KEY</code> in <code>.env</code> is not a valid key.</p>
+    {% elif connection.needs_reconnect %}
+      <p class="bad">The Google connection stopped working on {{ connection.last_refresh_error_at | localtime }}.
+         Please connect again.</p>
+      <a class="button" href="/auth/login">Connect with Google</a>
+    {% elif connection.connected %}
+      <p class="ok">Connected since {{ connection.connected_since | localtime }}.</p>
+      <form method="post" action="/sync/subscriptions"><button>Sync subscriptions now</button></form>
+      <form method="post" action="/auth/disconnect"><button>Disconnect</button></form>
+      {% if last_sync %}
+        <p class="muted">Last sync: {{ last_sync.started_at | localtime }} ({{ last_sync.trigger }}) &middot;
+          <span class="{{ 'ok' if last_sync.status == 'ok' else 'bad' }}">{{ last_sync.status }}</span>
+          &middot; {{ last_sync.summary or "" }}</p>
+      {% endif %}
+    {% else %}
+      <p>Not connected.</p>
+      <a class="button" href="/auth/login">Connect with Google</a>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>API quota today</h2>
+    <p>{{ status.quota_used_today }} / {{ status.quota_budget }} units used
+       <span class="muted">(quota day {{ quota_day }}, Pacific Time; Google's limit is 10,000)</span></p>
+    {% if quota_by_endpoint %}
+      <p class="muted">{% for endpoint, units in quota_by_endpoint.items() %}{{ endpoint }}: {{ units }}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Your channels ({{ subscriptions | length }})</h2>
+    {% if subscriptions %}
+      <ul class="channels">
+        {% for sub in subscriptions %}
+          <li>
+            {% if sub.channel.thumbnail_url %}<img src="{{ sub.channel.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+            <a href="https://www.youtube.com/channel/{{ sub.channel.id }}" target="_blank" rel="noopener">{{ sub.channel.title }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No channels yet.</p>
+    {% endif %}
+  </section>
+
+  <p class="muted">v{{ status.version }} &middot; database
+    {% if status.db_ok %}<span class="ok">OK</span>{% else %}<span class="bad">NOT REACHABLE</span>{% endif %}
+    (revision {{ status.db_revision }}) &middot; log: {{ status.log_file }}</p>
 </body>
 </html>
