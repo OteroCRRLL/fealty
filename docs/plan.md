@@ -34,6 +34,7 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
 
 - Feed page with thumbnails: channel-first fair draw, age weighting by channel rhythm, fresh-upload slots, refresh button that doesn't repeat within the session.
 - Per-channel "boost new uploads" setting, chosen by the owner for channels they follow closely: their fresh videos get extra weight in the fresh slots.
+- Stable feed: leaving the page and coming back shows the same feed; an opened video is replaced in place; only Refresh changes the feed. "Previous / Next" to go back to earlier feeds of the session.
 - Tests that check fairness statistically (big channels don't dominate), that fresh videos get their share without taking over, and that refresh does not repeat videos within a session.
 
 **Done when:** the feed shows videos from many different channels; recent uploads show up noticeably more, but old ones still appear; refresh gives a clearly different set; closing the tab and opening a new one makes everything eligible again.
@@ -42,8 +43,10 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
 
 - In-app player (YouTube IFrame); "Open in YouTube" button, used automatically when embedding is blocked.
 - Auto "watched" past 70% playback; manual "already watched"; veto video; undo for both (list pages).
+- "Continue watching": the player saves the playback position every few seconds; videos started but not finished appear in a "Continue watching" row and resume where they were left.
+- "Watch later" button to keep a video on purpose.
 
-**Done when:** you can watch videos in the app; watched/vetoed videos stop appearing; undo brings them back.
+**Done when:** you can watch videos in the app; watched/vetoed videos stop appearing; undo brings them back; a half-watched video shows in "Continue watching" and resumes at the right second.
 
 ## Phase 5 — Guests
 
