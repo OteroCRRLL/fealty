@@ -271,3 +271,102 @@ def test_boost_button_toggles(client: TestClient, router: respx.Router) -> None:
     assert 'class="star on"' not in client.get("/status").text
     resp = client.post("/channels/UCnope/boost", data={"boosted": "1"})
     assert resp.headers["location"] == "/status?notice=unknown_channel"
+
+
+# --- Player and library --------------------------------------------------------------------
+
+
+def test_watch_page_plays_and_resumes(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)
+    page = client.get("/watch/a1").text
+    assert "Alpha 1" in page
+    assert 'id="player"' in page
+    assert "https://www.youtube.com/iframe_api" in page
+    assert client.post(
+        "/watch/a1/progress", data={"position": "120", "duration": "630"}
+    ).json() == {"watched": False}
+    page = client.get("/watch/a1").text
+    assert "const START_AT = 120;" in page
+    assert "resumed at 2:00" in page
+    feed_page = client.get("/").text
+    assert "Continue watching" in feed_page
+    assert client.post(
+        "/watch/a1/progress", data={"position": "600", "duration": "630"}
+    ).json() == {"watched": True}
+    assert "✓ Watched" in client.get("/watch/a1").text
+
+
+def test_watch_unknown_video_is_404(client: TestClient) -> None:
+    assert client.get("/watch/nope").status_code == 404
+
+
+def test_not_embeddable_video_shows_open_in_youtube(
+    client: TestClient, router: respx.Router
+) -> None:
+    fakes.mock_subscriptions(router, [[fakes.sub_item("UC1", "One")]])
+    router.routes["playlists"].mock(
+        return_value=httpx.Response(200, json={"items": [{"contentDetails": {"videoId": "x1"}}]})
+    )
+    fakes.mock_videos(router, [fakes.video_item("x1", embeddable=False)])
+    _login(client, router)
+    page = client.get("/watch/x1").text
+    assert 'id="player"' not in page
+    assert "can't be played inside MyTube" in page
+    assert "iframe_api" not in page
+
+
+def test_player_error_hides_deleted_video(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)
+    assert client.post("/watch/a1/error", data={"code": "100"}).status_code == 204
+    feeds = [client.get(f"/feed/new?session=tab-err0000{i}").text for i in range(3)]
+    assert all('data-video="a1"' not in f for f in feeds)
+
+
+def test_card_actions(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)
+    first = client.get("/feed/current?session=tab-12345678").text
+    feed_id = first.split('data-feed-id="')[1].split('"')[0]
+    form = {"session": "tab-12345678", "feed_id": feed_id}
+    assert (
+        client.post("/feed/action", data={**form, "video_id": "a0", "action": "later"}).status_code
+        == 204
+    )
+    # Only 5 videos, all on screen: nothing to replace them with.
+    assert (
+        client.post(
+            "/feed/action", data={**form, "video_id": "a1", "action": "watched"}
+        ).status_code
+        == 204
+    )
+    assert (
+        client.post("/feed/action", data={**form, "video_id": "a2", "action": "veto"}).status_code
+        == 204
+    )
+    assert (
+        client.post("/feed/action", data={**form, "video_id": "a3", "action": "bogus"}).status_code
+        == 400
+    )
+    library = client.get("/library").text
+    assert "Watch later (1)" in library
+    assert "Watched (1)" in library
+    assert "Hidden (1)" in library
+    current = client.get("/feed/current?session=tab-12345678").text
+    assert 'data-video="a1"' not in current
+    assert 'data-video="a2"' not in current
+    assert 'data-video="a0"' in current  # saved for later stays
+
+
+def test_state_buttons_and_safe_redirect(client: TestClient, router: respx.Router) -> None:
+    _connect_with_videos(client, router)
+    resp = client.post("/videos/a1/state", data={"action": "veto", "next": "/watch/a1"})
+    assert resp.headers["location"] == "/watch/a1"
+    assert "Hidden (undo)" in client.get("/watch/a1").text
+    resp = client.post("/videos/a1/state", data={"action": "unveto", "next": "//evil.example"})
+    assert resp.headers["location"] == "/library"
+    assert "Hide from feed" in client.get("/watch/a1").text
+
+
+def test_static_stylesheet_is_served(client: TestClient) -> None:
+    resp = client.get("/static/style.css")
+    assert resp.status_code == 200
+    assert ".grid" in resp.text

@@ -4,31 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MyTube</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #fafafa; }
-    header { display: flex; align-items: center; gap: 1rem; padding: .75rem 1.5rem; background: #fff;
-             border-bottom: 1px solid #ddd; position: sticky; top: 0; z-index: 1; }
-    header h1 { font-size: 1.3rem; margin: 0; }
-    header .spacer { flex: 1; }
-    button { font: inherit; padding: .4rem 1rem; cursor: pointer; }
-    main { padding: 1.5rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; }
-    .card a { color: inherit; text-decoration: none; }
-    .thumb { position: relative; aspect-ratio: 16 / 9; background: #ddd; border-radius: 8px; overflow: hidden; }
-    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .badge { position: absolute; font-size: .75rem; padding: .1rem .4rem; border-radius: 4px; color: #fff; }
-    .duration { right: .4rem; bottom: .4rem; background: rgba(0,0,0,.8); }
-    .fresh { left: .4rem; top: .4rem; background: #cf222e; }
-    .title { font-weight: 600; margin: .5rem 0 .2rem; display: -webkit-box; -webkit-line-clamp: 2;
-             -webkit-box-orient: vertical; overflow: hidden; }
-    .meta { color: #555; font-size: .875rem; }
-    .muted { color: #666; font-size: .85rem; }
-    .message { max-width: 40rem; }
-  </style>
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header>
-    <h1>MyTube</h1>
+  <header class="top">
+    <h1><a href="/">MyTube</a></h1>
     <span class="spacer"></span>
     {% if connected %}
       <button id="prev" type="button" title="Previous feed of this session" disabled>&larr;</button>
@@ -36,13 +16,26 @@
       <button id="next" type="button" title="Next feed of this session" disabled>&rarr;</button>
       <button id="refresh" type="button">Refresh</button>
     {% endif %}
+    <a href="/library">Library</a>
     <a href="/status">Status &amp; channels</a>
   </header>
   <main>
     {% if connected %}
+      {% if continue_watching %}
+        <section class="shelf">
+          <h2>Continue watching</h2>
+          <div class="row">{% for item in continue_watching %}{% include "shelf_card.html" %}{% endfor %}</div>
+        </section>
+      {% endif %}
+      {% if watch_later %}
+        <section class="shelf">
+          <h2>Watch later</h2>
+          <div class="row">{% for item in watch_later %}{% include "shelf_card.html" %}{% endfor %}</div>
+        </section>
+      {% endif %}
       <div id="feed" class="grid" aria-live="polite"><p class="muted">Loading…</p></div>
     {% else %}
-      <div class="message">
+      <div>
         <p>MyTube is not connected to Google yet.</p>
         <p><a href="/status">Go to the status page</a> to connect.</p>
       </div>
@@ -51,7 +44,7 @@
   {% if connected %}
   <script>
     // One session per browser tab. The feed on screen stays until Refresh: leaving the page
-    // and coming back shows it again, and an opened video is replaced in place.
+    // and coming back shows it again, and an opened (or seen/hidden) video is replaced in place.
     const SESSION_KEY = "mytube-session";
     const VIEW_KEY = "mytube-view-index";  // which feed of the history is on screen
     let sessionId = sessionStorage.getItem(SESSION_KEY);
@@ -93,23 +86,43 @@
       }
     }
 
-    async function opened(card) {
-      const body = new URLSearchParams({ session: sessionId, feed_id: meta.feedId, video_id: card.dataset.video });
-      const response = await fetch("/feed/opened", { method: "POST", body });
-      if (response.status === 200) {
-        // Swap after a moment, so the click itself isn't disturbed.
-        const html = await response.text();
-        setTimeout(() => { card.outerHTML = html; }, 300);
-      }
+    function form(card, extra = {}) {
+      return new URLSearchParams({ session: sessionId, feed_id: meta.feedId, video_id: card.dataset.video, ...extra });
+    }
+
+    async function swap(card, response) {
+      if (response.status === 200) card.outerHTML = await response.text();
+      else if (response.status === 204) card.remove();  // nothing left to show in its place
     }
 
     function onOpen(event) {
       const link = event.target.closest("a.open");
       if (!link) return;
-      if (event.type === "auxclick" && event.button !== 1) return;  // middle click only
-      opened(link.closest(".card"));
+      const card = link.closest(".card");
+      if (event.type === "auxclick") {
+        if (event.button !== 1) return;  // middle click: new tab, this page stays
+        fetch("/feed/opened", { method: "POST", body: form(card) }).then((r) => swap(card, r));
+      } else {
+        // Same tab: the page is about to change, so a beacon is the reliable way to tell.
+        navigator.sendBeacon("/feed/opened", form(card));
+      }
     }
 
+    async function onAction(event) {
+      const button = event.target.closest(".actions button");
+      if (!button) return;
+      event.preventDefault();
+      const card = button.closest(".card");
+      const action = button.dataset.action;
+      const response = await fetch("/feed/action", { method: "POST", body: form(card, { action }) });
+      if (action === "later") {
+        if (response.ok) { button.classList.add("done"); button.textContent = "✓ Saved"; }
+      } else {
+        await swap(card, response);
+      }
+    }
+
+    feed.addEventListener("click", onAction);
     feed.addEventListener("click", onOpen);
     feed.addEventListener("auxclick", onOpen);
     refreshButton.addEventListener("click", () => {
@@ -119,9 +132,15 @@
     prevButton.addEventListener("click", () => load("/feed/view", { index: meta.index - 1 }));
     nextButton.addEventListener("click", () => load("/feed/view", { index: meta.index + 1 }));
 
-    const savedIndex = sessionStorage.getItem(VIEW_KEY);
-    if (savedIndex) load("/feed/view", { index: savedIndex });
-    else load("/feed/current");
+    function loadOnScreenFeed() {
+      const savedIndex = sessionStorage.getItem(VIEW_KEY);
+      if (savedIndex) load("/feed/view", { index: savedIndex });
+      else load("/feed/current");
+    }
+    loadOnScreenFeed();
+    // Coming back with the browser's Back button may restore a cached page: reload the shelves
+    // and the feed so the opened video shows as replaced.
+    window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
   </script>
   {% endif %}
 </body>

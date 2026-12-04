@@ -16,6 +16,7 @@ from typing import Annotated
 import httpx
 from fastapi import BackgroundTasks, FastAPI, Form, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -38,6 +39,7 @@ from mytube.google_auth import (
     OAuthError,
     TokenStore,
 )
+from mytube.library import LibraryService, UnknownVideoError
 from mytube.models import DEFAULT_USER_ID, Video
 from mytube.quota import QuotaBudgetExceededError, QuotaTracker
 from mytube.sync import (
@@ -53,8 +55,12 @@ from mytube.youtube import QuotaExhaustedError, YouTubeApiError, YouTubeClient
 log = logging.getLogger(__name__)
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
+STATIC_DIR = Path(__file__).parent / "static"
 
 # Short messages shown after an action. Only these keys are accepted from the URL.
+# Most recent items shown in the "Watched" and "Hidden" lists of the library page.
+LIBRARY_LIST_LIMIT = 200
+
 NOTICES: dict[str, tuple[str, str]] = {
     "connected": ("ok", "Connected to Google. Your channels are being synced."),
     "login_cancelled": ("warn", "Google login was cancelled."),
@@ -126,7 +132,8 @@ def create_app(
     templates.env.filters["duration"] = format_duration
     templates.env.filters["ago"] = lambda value: format_ago(value, clock())
     templates.env.filters["views"] = format_views
-    feed = FeedService(sessions, settings.feed, clock)
+    library = LibraryService(sessions, settings.player, clock)
+    feed = FeedService(sessions, settings.feed, clock, hidden=library.hidden_ids)
 
     def is_connected() -> bool:
         return google is not None and google.store.status().connected
@@ -163,6 +170,7 @@ def create_app(
     app.state.settings = settings
     app.state.engine = engine
     app.state.google = google
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.middleware("http")
     async def log_requests(
@@ -241,9 +249,14 @@ def create_app(
 
     @app.get("/", response_class=HTMLResponse)
     def feed_page(request: Request) -> HTMLResponse:
-        return templates.TemplateResponse(
-            request, "feed.html", {"connected": is_connected(), "google_problem": google_problem}
-        )
+        shelf = settings.player.shelf_size
+        context = {
+            "connected": is_connected(),
+            "google_problem": google_problem,
+            "continue_watching": library.continue_watching(shelf),
+            "watch_later": library.watch_later(shelf),
+        }
+        return templates.TemplateResponse(request, "feed.html", context)
 
     def render_feed(request: Request, get_result: Callable[[], FeedResult]) -> HTMLResponse:
         try:
@@ -280,6 +293,96 @@ def create_app(
         if card is None:
             return Response(status_code=204)
         return templates.TemplateResponse(request, "feed_card.html", {"card": card})
+
+    @app.post("/feed/action", response_class=HTMLResponse)
+    def feed_action(
+        request: Request,
+        session: Annotated[str, Form()] = "",
+        feed_id: Annotated[str, Form()] = "",
+        video_id: Annotated[str, Form()] = "",
+        action: Annotated[str, Form()] = "",
+    ) -> Response:
+        """Buttons on a feed card. Watched/hide replace the card; later just saves it."""
+        try:
+            if action == "watched":
+                library.set_watched(video_id, True)
+            elif action == "veto":
+                library.set_vetoed(video_id, True)
+            elif action == "later":
+                library.set_later(video_id, True)
+                return Response(status_code=204)
+            else:
+                return Response(status_code=400)
+            card = feed.replace_video(session, feed_id, video_id)
+        except InvalidSessionError, FeedNotFoundError, UnknownVideoError:
+            return Response(status_code=400)
+        if card is None:
+            return Response(status_code=204)
+        return templates.TemplateResponse(request, "feed_card.html", {"card": card})
+
+    # --- player and library ----------------------------------------------------------------
+
+    @app.get("/watch/{video_id}", response_class=HTMLResponse)
+    def watch(request: Request, video_id: str) -> HTMLResponse:
+        found = library.video(video_id)
+        if found is None:
+            return HTMLResponse("Unknown video.", status_code=404)
+        video, channel_title = found
+        context = {
+            "video": video,
+            "channel_title": channel_title,
+            "state": library.state(video_id),
+            "resume_at": library.resume_at(video_id),
+            "player": settings.player,
+        }
+        return templates.TemplateResponse(request, "watch.html", context)
+
+    @app.post("/watch/{video_id}/progress")
+    def watch_progress(
+        video_id: str,
+        position: Annotated[float, Form()],
+        duration: Annotated[float, Form()] = 0.0,
+    ) -> dict[str, bool]:
+        try:
+            watched = library.save_progress(video_id, position, duration or None)
+        except UnknownVideoError:
+            return {"watched": False}
+        return {"watched": watched}
+
+    @app.post("/watch/{video_id}/error", status_code=204)
+    def watch_error(video_id: str, code: Annotated[int, Form()]) -> None:
+        library.report_player_error(video_id, code)
+
+    @app.post("/videos/{video_id}/state")
+    def video_state(
+        video_id: str,
+        action: Annotated[str, Form()],
+        next_url: Annotated[str, Form(alias="next")] = "/library",
+    ) -> RedirectResponse:
+        actions: dict[str, Callable[[], None]] = {
+            "watched": lambda: library.set_watched(video_id, True),
+            "unwatched": lambda: library.set_watched(video_id, False),
+            "veto": lambda: library.set_vetoed(video_id, True),
+            "unveto": lambda: library.set_vetoed(video_id, False),
+            "later": lambda: library.set_later(video_id, True),
+            "unlater": lambda: library.set_later(video_id, False),
+            "forget_progress": lambda: library.forget_progress(video_id),
+        }
+        if action not in actions:
+            return RedirectResponse("/library", status_code=303)
+        with contextlib.suppress(UnknownVideoError):
+            actions[action]()
+        return RedirectResponse(_safe_next(next_url), status_code=303)
+
+    @app.get("/library", response_class=HTMLResponse)
+    def library_page(request: Request) -> HTMLResponse:
+        context = {
+            "continue_watching": library.continue_watching(),
+            "watch_later": library.watch_later(),
+            "watched": library.watched(limit=LIBRARY_LIST_LIMIT),
+            "vetoed": library.vetoed(limit=LIBRARY_LIST_LIMIT),
+        }
+        return templates.TemplateResponse(request, "library.html", context)
 
     @app.post("/channels/{channel_id}/boost")
     def set_boost(channel_id: str, boosted: Annotated[str, Form()] = "") -> RedirectResponse:
@@ -368,6 +471,13 @@ def create_app(
         return redirect("rss_started")
 
     return app
+
+
+def _safe_next(url: str) -> str:
+    """Only allow redirects to our own pages (no open redirect)."""
+    if url.startswith("/") and not url.startswith("//") and "\\" not in url:
+        return url
+    return "/library"
 
 
 def _run_quietly(job: Callable[[str], object], trigger: str) -> None:

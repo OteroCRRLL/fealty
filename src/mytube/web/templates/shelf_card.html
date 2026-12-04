@@ -1,0 +1,11 @@
+<article class="card">
+  <a href="/watch/{{ item.video_id }}">
+    <div class="thumb">
+      {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+      {% if item.duration_seconds %}<span class="badge duration">{{ item.duration_seconds | duration }}</span>{% endif %}
+      {% if item.progress %}<span class="progress" style="width: {{ (item.progress * 100) | round(1) }}%"></span>{% endif %}
+    </div>
+    <div class="title">{{ item.title }}</div>
+  </a>
+  <div class="meta">{{ item.channel_title }}</div>
+</article>

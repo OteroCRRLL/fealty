@@ -1,5 +1,10 @@
 <article class="card" data-video="{{ card.video_id }}" data-slot="{{ card.slot }}" data-position="{{ card.position }}">
-  <a class="open" href="https://www.youtube.com/watch?v={{ card.video_id }}" target="_blank" rel="noopener">
+  <div class="actions">
+    <button type="button" data-action="later" title="Watch later">+ Later</button>
+    <button type="button" data-action="watched" title="I already saw it: never show it again">✓ Seen</button>
+    <button type="button" data-action="veto" title="Not interested: never show it again">✕ Hide</button>
+  </div>
+  <a class="open" href="/watch/{{ card.video_id }}">
     <div class="thumb">
       {% if card.thumbnail_url %}<img src="{{ card.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
       {% if card.slot == "fresh" %}<span class="badge fresh">NEW</span>{% endif %}
