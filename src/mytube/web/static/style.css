@@ -1,4 +1,6 @@
 /* Plain, functional look until the visual design phase (Phase 7). */
+/* Rules like `display: flex` would otherwise override the hidden attribute. */
+[hidden] { display: none !important; }
 body { font-family: system-ui, sans-serif; margin: 0; background: #fafafa; color: #1f2328; }
 a { color: #0969da; }
 header.top { display: flex; align-items: center; gap: 1rem; padding: .75rem 1.5rem; background: #fff;

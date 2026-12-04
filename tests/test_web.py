@@ -370,3 +370,10 @@ def test_static_stylesheet_is_served(client: TestClient) -> None:
     resp = client.get("/static/style.css")
     assert resp.status_code == 200
     assert ".grid" in resp.text
+
+
+def test_hidden_attribute_wins_over_display_rules(client: TestClient) -> None:
+    # Regression: `.fallback { display: flex }` overrode `hidden`, so the "can't be played"
+    # panel covered every playing video and blocked its controls.
+    css = client.get("/static/style.css").text
+    assert "[hidden] { display: none !important; }" in css
