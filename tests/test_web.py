@@ -242,7 +242,8 @@ def test_opening_a_video_returns_its_replacement(client: TestClient, router: res
     resp = client.post("/feed/opened", data=form)
     # Only 5 videos exist and all are on screen: nothing left to replace it with.
     assert resp.status_code == 204
-    assert video_id not in client.get("/feed/current?session=tab-12345678").text
+    # Look for the card, not the bare id: random feed ids (hex) can contain "a0".
+    assert f'data-video="{video_id}"' not in client.get("/feed/current?session=tab-12345678").text
     assert client.post("/feed/opened", data={**form, "feed_id": "bad"}).status_code == 400
 
 
@@ -433,3 +434,16 @@ def test_feed_filters_from_query(client: TestClient, router: respx.Router) -> No
     assert (
         client.get("/feed/new?session=tab-other123&duration=zzz&new_only=maybe").status_code == 200
     )
+
+
+def test_filter_change_releases_the_feed_on_screen(
+    client: TestClient, router: respx.Router
+) -> None:
+    _connect_with_videos(client, router)  # 5 videos
+    first = client.get("/feed/current?session=tab-12345678").text
+    feed_id = first.split('data-feed-id="')[1].split('"')[0]
+    # All 5 videos are on screen; a filter change releases them, so they can show again.
+    again = client.get(f"/feed/new?session=tab-12345678&duration=short&release={feed_id}").text
+    assert again.count('<article class="card') == 5
+    assert "seen everything" not in again
+    assert client.get("/feed/new?session=tab-12345678&release=not-a-feed").status_code == 200
