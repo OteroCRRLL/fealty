@@ -100,3 +100,25 @@ Findings:
 Bug found by this measurement: once every guest had been shown in a session, the
 "no repeats" rule stopped applying (one guest in two consecutive feeds). Fixed with
 per-session counts (rounds), with a regression test.
+
+### Spike 4c — One creator in half of the guest cards (2026-12-04)
+
+The owner noticed too many guests "recommended by Asmongold TV". Measured on the database copy:
+
+| Measure | Value |
+|---|---|
+| Non-subscribed channels each creator points at | Asmongold TV 195; next 46, 41, 35…; median 7 |
+| Guest cards naming Asmongold (602 shown in trials) | 322 (53%); in 255 of them it is 1 of only 2 recommenders |
+
+Cause: it is a reaction channel. Its descriptions credit the creators it reacts to, which is not a recommendation.
+
+Fix: a creator's vote is `min(1, wide_creator_links / channels it points at)`. Creators are also drawn by their vote when choosing guests. Simulated caps:
+
+| Cap | Guests | Guests with Asmongold | Votes reduced |
+|---|---|---|---|
+| none (before) | 50 | 30 (60%) | — |
+| 100 (chosen) | 25 | 5 (20%) | Asmongold 0.51 |
+| 50 | 25 | 5 (20%) | Asmongold 0.26 |
+| 40 | 21 | 5 (24%) | also TuxBird and videogamedunkey: no gain |
+
+After the fix (25 refreshes, one session), the most named recommenders on guest cards are TheLazyPeon 24%, The Wild Project 20%, Asmongold TV 20% and Magic The Noah 18%.

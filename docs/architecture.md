@@ -107,6 +107,7 @@ Goal: useful, coherent, never invasive.
 - **Measured (spike 4):** 50 guests from 36 subscriptions. About 10 of them are brands or sponsors; "Not interested" removes them.
 - **Implementation as built (phase 5):**
   - *Signals per creator.* Subscribed channels that feature each other (a main channel and its clips channel) count as one creator.
+  - *Votes.* A creator pointing at more than `wide_creator_links` (100) channels, like a reaction channel crediting its sources, gets a vote of `100 / count`. A guest needs 2 votes (spike 4c).
   - *Cost.* Handles are looked up (1 unit) only when mentioned by enough creators, and only once (`handle_lookup`). Discovery runs daily but only re-reads what is older than a week: ~180 units the first time, then about 0.
   - *Guest videos.* Each guest gets its 50 most recent long-form videos (`guest_videos_at`). That is not a full catalog, so subscribing later still downloads everything.
   - *Choosing.* Draw a recommending creator uniformly, then one of its guests (weighted by score, and halved every 5 feeds the guest was shown without being opened). One creator who mentions everybody doesn't fill the guest slots.

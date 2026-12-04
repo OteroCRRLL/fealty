@@ -35,6 +35,7 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 | 2026-12-04 | Feed is the home page; status/channels page at /status. UI text in English for now. |
 | 2026-12-04 | Watched = 70% played in the in-app player or marked manually; watched and hidden videos never appear in the feed; "watch later" videos still can. |
 | 2026-12-04 | Guests: signals counted per creator (channels featuring each other = one); brands removed by hand with "Not interested" (no automatic brand filter); each guest shown once per session round. |
+| 2026-12-04 | Creators pointing at > 100 channels (reaction channels) get a proportionally smaller vote: guests 50 → 25, Asmongold on guest cards 53% → 20%. |
 | 2026-12-04 | Every commit is pushed to GitHub (standing permission from the owner). |
 | 2026-12-04 | OAuth only, no API key (one fewer secret). Scheduler = small asyncio loop, not APScheduler. |
 
