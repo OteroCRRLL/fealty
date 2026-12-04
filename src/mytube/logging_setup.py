@@ -20,7 +20,8 @@ _MANAGED_HANDLER_FLAG = "_mytube_managed"
 
 # Third-party loggers that are too chatty at INFO. Alembic logs on every revision lookup;
 # we log migrations ourselves ("database migrated").
-QUIET_LOGGERS = {"alembic": logging.WARNING}
+# httpx logs every request at INFO; our YouTube client logs its calls with more detail.
+QUIET_LOGGERS = {"alembic": logging.WARNING, "httpx": logging.WARNING}
 
 
 class JsonFormatter(logging.Formatter):
