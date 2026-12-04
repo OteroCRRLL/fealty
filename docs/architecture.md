@@ -28,7 +28,7 @@ Out of scope for now: Shorts (excluded entirely), live streams (excluded), topic
 | D16 | **Started from a desktop shortcut**, not at Windows startup | Owner's preference. |
 | D5 | **YouTube Data API v3** with OAuth only (read-only scope, authorization code + PKCE); no API key | Official, free within quota. OAuth (`youtube.readonly`) is needed to read the owner's subscriptions, and the same token works for every other call, so an API key would only be one more secret. One can be added later if the public-subscriptions fallback is ever needed. |
 | D6 | **RSS feed of the `UULF` playlist** (`/feeds/videos.xml?playlist_id=UULF…`) to detect new uploads | Free, no quota cost, already without Shorts (the channel feed includes them, see `docs/spikes.md`). API calls are used only for catalog backfill and metadata. |
-| D7 | **Uploads-without-Shorts playlist** (`UULF` + channel id suffix) to fetch long-form videos only | Unofficial, but verified in Phase 0 (0 errors in 75 videos, `docs/spikes.md`). The live-stream exclusion gets re-checked over full catalogs in Phase 2. Fallback: `videos.list` duration plus a `/shorts/<id>` redirect check. |
+| D7 | **Uploads-without-Shorts playlist** (`UULF` + channel id suffix) to fetch long-form videos only | Unofficial, but verified in Phase 0 (0 errors in 75 videos, `docs/spikes.md`). It does **not** exclude past live streams (Phase 2, spike 2). The owner accepts them; `had_live_details` is stored in case they should be hidden later. Fallback: `videos.list` duration plus a `/shorts/<id>` redirect check. |
 | D8 | **No Google Cloud billing account** | Without billing, the API cannot charge anything. Exceeding quota just fails until the next day. This is the hard 0 € cap. |
 | D9 | **Internal quota budget** (default 8,000 of 10,000 units/day), tracked in the DB and shown in the UI | Leaves headroom and makes usage visible. |
 | D10 | **Config in `config.toml`, secrets in `.env`** (git-ignored), loaded with pydantic-settings | No magic numbers in code. All tunables (weights, cooldowns, guest share, quota budget) live in one file. |
@@ -119,7 +119,7 @@ Goal: useful, coherent, never invasive.
 | New uploads | RSS, 0 | hourly | 0 |
 | Featured channels | 1 per channel | weekly | ~100/week |
 
-Expected steady state: well under 1% of the free daily quota. The numbers will be measured in Phase 2.
+Measured in Phase 2 (`docs/spikes.md`, spike 2): first full download of 36 channels / 47,630 videos = 1,976 units, ~9 min. Steady state: subscriptions + RSS cost ~4 units/day, plus 1 unit per channel with new uploads.
 
 ## 9. Security & privacy
 

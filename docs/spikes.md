@@ -25,3 +25,24 @@
 5. **Pitfall, EU cookie consent:** without a consent cookie, `youtube.com` pages redirect to `consent.youtube.com`. The first run misread all 75 videos as "not a Short" because of this. Fix: send the cookie `SOCS=CAI`, and treat a redirect that isn't to `/watch` as "unknown". (RSS feeds were not affected.)
 
 **Limits.** RSS feeds only list the latest 15 items, so this checks recent uploads only. Phase 2 will measure the same thing over whole catalogs through the API.
+
+## Spike 2 — First full catalog download on real data (2026-12-04)
+
+Owner's account: 36 subscribed channels. One scheduled run of the catalog job (two passes: newest 50 per channel, then full catalogs).
+
+| Metric | Value |
+|---|---|
+| Duration | 532.8 s (~9 min) |
+| Quota | 1,976 units (1,007 `playlistItems.list` + 970 `videos.list`): ~2.07 units per 50 videos, as estimated |
+| Videos stored | 47,630 available + 47 unavailable (private/deleted) |
+| Per channel | min 27, mean 1,323, max 8,790 videos (the 3 largest: 8,790 / 7,790 / 6,756) |
+| Not embeddable | 26 (will use "Open in YouTube") |
+| Database size | 69 MB (mostly descriptions, kept for guest discovery) |
+| First RSS check afterwards | 36 channels in 13 s, 0 units |
+
+**Findings.**
+
+1. **`UULF` does not exclude past live streams.** 566 videos have `liveStreamingDetails`, and 244 of them last more than 3 hours (clearly stream recordings). The rest can be premieres, which are normal videos that also carry `liveStreamingDetails`. Nothing is currently live or upcoming (`liveBroadcastContent` = `none` for all). → Decision: keep past streams in the catalog (the owner said lives were acceptable), and store `had_live_details` so they can be hidden later if wanted. Spike 1's assumption is corrected here.
+2. **Very uneven channel sizes** (27 to 8,790 videos): confirms the need for the channel-first draw in the feed.
+3. 246 long-form videos last 60 s or less (trailers, teasers). They come from `UULF`, so they are not Shorts; kept.
+4. Quota cost of a full catalog is ~4% of a video count (1 unit per 50 to list + 1 per 50 for details). The daily steady state (RSS + subscriptions) is ~4 units/day plus 1 unit per channel with new uploads.

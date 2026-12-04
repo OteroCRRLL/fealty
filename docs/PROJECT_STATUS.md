@@ -4,7 +4,7 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs) in progress on branch `phase-2-catalogs`.
+**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): code done and first real download measured (spike 2 in `docs/spikes.md`), waiting for the owner's approval. Branch `phase-2-catalogs`.
 
 Real-world numbers from the owner's account: 35 subscriptions synced in ~0.4 s for 1 quota unit; a new subscription appeared after a manual sync (+1). Unsubscribe (-1) is covered by automated tests; the owner chose not to test it manually. OAuth app is in **Testing** mode (owner added as test user), because publishing requires a home page and a privacy policy URL, so a weekly re-login is expected.
 
@@ -40,6 +40,7 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 - Rotate the OAuth client secret (it was pasted in a chat on 2026-12-04); the owner pastes the new one into `.env` directly.
 - If published later: confirm that "In production" (unverified) avoids the 7-day token expiry. Only time can tell: watch `logs/mytube.log` for `google refresh token rejected` (it includes `token_age_days`).
 - Mini-PC: Google allows http redirect URIs only for localhost; remote login will need HTTPS or a tunnel.
-- ~~Confirm that the `UULF` playlist trick excludes Shorts~~: confirmed in Phase 0 (0/75 errors). Live-stream exclusion still to confirm over full catalogs (Phase 2).
+- ~~Confirm that the `UULF` playlist trick excludes Shorts~~: confirmed in Phase 0 (0/75 errors). Past live streams are NOT excluded (566 found in Phase 2); kept, as the owner accepts lives. Option to hide them later via `had_live_details`.
+- Deleted/privated videos after the first download are not detected yet (only new uploads are checked). Consider a periodic full re-scan (~2,000 units) or checking videos when shown.
 - Session filters: what they should be (later).
 - GitHub: private repo created and pushed (2026-12-04). Always ask the owner before each push.
