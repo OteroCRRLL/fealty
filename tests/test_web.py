@@ -407,3 +407,13 @@ def test_not_interested_on_a_regular_card_is_harmless(
     form = {"session": "tab-12345678", "feed_id": feed_id, "action": "not_interested"}
     assert client.post("/feed/action", data={**form, "video_id": "nope"}).status_code == 400
     assert client.post("/feed/action", data={**form, "video_id": "a1"}).status_code in (200, 204)
+
+
+def test_icons_are_served_and_linked(client: TestClient) -> None:
+    ico = client.get("/static/mytube.ico")
+    assert ico.status_code == 200
+    assert ico.content[:4] == b"\x00\x00\x01\x00"  # ICO header
+    png = client.get("/static/favicon.png")
+    assert png.content[:8] == b"\x89PNG\r\n\x1a\n"
+    for page in ("/", "/library", "/settings", "/status"):
+        assert 'rel="icon" href="/static/favicon.png"' in client.get(page).text, page
