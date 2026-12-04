@@ -4,12 +4,9 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 1 — Google connection and your channels: code done, waiting for the owner** (branch `phase-1-google`, not merged, not pushed).
+**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Next: Phase 2 (catalogs), not started.
 
-- Done: OAuth login (PKCE, encrypted refresh token), subscription sync (manual + every 6 h), quota meter, channel list. 59 tests + ruff pass, all against simulated Google.
-- Owner to do: Google Cloud setup (`docs/setup-google.md`), then fill in `.env` (client id/secret; token key already generated) and connect.
-- Not yet verified with real Google: the login and sync end to end (needs the owner's credentials).
-- Then check the "done" criteria in `docs/plan.md` together.
+Real-world numbers from the owner's account: 35 subscriptions synced in ~0.4 s for 1 quota unit; a new subscription appeared after a manual sync (+1). Unsubscribe (-1) is covered by automated tests; the owner chose not to test it manually. OAuth app is in **Testing** mode (owner added as test user), because publishing requires a home page and a privacy policy URL, so a weekly re-login is expected.
 
 Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spikes.md`).
 
@@ -37,7 +34,9 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 
 ## Open questions
 
-- Confirm that an OAuth app "In production" (unverified) avoids the 7-day token expiry. Only time can tell: watch `logs/mytube.log` for `google refresh token rejected` (it includes `token_age_days`).
+- OAuth app stays in **Testing** (Google requires a home page and privacy policy URL to publish). Option: publish both on GitHub Pages (public; shows the GitHub username) and retry publishing. Unverified whether Google then accepts it. Until then, expect a re-login about every 7 days.
+- Rotate the OAuth client secret (it was pasted in a chat on 2026-12-04); the owner pastes the new one into `.env` directly.
+- If published later: confirm that "In production" (unverified) avoids the 7-day token expiry. Only time can tell: watch `logs/mytube.log` for `google refresh token rejected` (it includes `token_age_days`).
 - Mini-PC: Google allows http redirect URIs only for localhost; remote login will need HTTPS or a tunnel.
 - ~~Confirm that the `UULF` playlist trick excludes Shorts~~: confirmed in Phase 0 (0/75 errors). Live-stream exclusion still to confirm over full catalogs (Phase 2).
 - Session filters: what they should be (later).
