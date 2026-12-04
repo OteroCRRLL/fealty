@@ -102,11 +102,15 @@ def parse_video(item: dict[str, Any]) -> VideoDetails | None:
 
 
 def list_playlist_video_ids(
-    yt: YouTubeClient, playlist_id: str, stop_at: set[str] | None = None
+    yt: YouTubeClient,
+    playlist_id: str,
+    stop_at: set[str] | None = None,
+    limit: int | None = None,
 ) -> list[str]:
-    """Video ids of a playlist, newest first. Stops early at the first id in ``stop_at``.
+    """Video ids of a playlist, newest first.
 
-    A missing playlist (channel without long-form videos) is an empty list.
+    Stops early at the first id in ``stop_at``, or after ``limit`` ids (without requesting
+    more pages). A missing playlist (channel without long-form videos) is an empty list.
     """
     ids: list[str] = []
     try:
@@ -119,6 +123,8 @@ def list_playlist_video_ids(
             if stop_at and video_id in stop_at:
                 break
             ids.append(video_id)
+            if limit is not None and len(ids) >= limit:
+                break
     except YouTubeApiError as exc:
         if exc.status == 404:
             log.info("playlist not found (no long-form videos)", extra={"playlist": playlist_id})

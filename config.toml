@@ -19,6 +19,7 @@ reset_timezone = "America/Los_Angeles"   # Google resets the quota at midnight P
 [sync]
 subscriptions_interval_hours = 6
 rss_interval_minutes = 60   # How often to look for new uploads (free RSS, no quota).
+catalog_first_pass_videos = 50   # Newest videos per channel downloaded before full catalogs.
 scheduler_tick_seconds = 60
 http_timeout_seconds = 20
 

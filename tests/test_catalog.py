@@ -158,8 +158,9 @@ def test_catalog_download_stores_videos_and_costs_one_unit_per_50(
     result = service.sync_catalogs("manual")
 
     assert (result.channels, result.videos_new, result.unavailable) == (2, 60, 1)
-    # UCa: 2 playlist pages + 2 video batches; UCb: 1 failed playlist call.
-    assert result.units == 5
+    # Pass 1 (newest 50): UCa 1 page + 1 batch, UCb 1 failed call.
+    # Pass 2 (rest): UCa 2 pages + 1 batch (the 11 not yet known), UCb 1 failed call.
+    assert result.units == 7
     a = _videos(sessions, "UCa")
     assert sum(v.available for v in a.values()) == 60
     assert a["gone"].available is False
@@ -178,39 +179,45 @@ def test_catalog_download_skips_done_channels(
     route = fakes.mock_playlist(router, "UULFa", ["a1"])
     fakes.mock_videos(router, [fakes.video_item("a1")])
     service.sync_catalogs("manual")
+    assert route.call_count == 2  # first pass + full pass
     second = service.sync_catalogs("manual")
     assert second.channels == 0
-    assert route.call_count == 1
+    assert route.call_count == 2
 
 
-def test_quota_stop_keeps_finished_channels(
+def test_quota_stop_keeps_newest_videos_of_every_channel(
     service: SyncService,
     sessions: sessionmaker[Session],
     router: respx.Router,
     yt: YouTubeClient,
     clock: FakeClock,
 ) -> None:
+    a_ids = [f"a{i}" for i in range(120)]  # newest first, like the real playlist
+    b_ids = [f"b{i}" for i in range(120)]
     _subscribe(sessions, "UCa", "UCb")
-    fakes.mock_playlist(router, "UULFa", ["a1"])
-    fakes.mock_playlist(router, "UULFb", ["b1"])
-    fakes.mock_videos(router, [fakes.video_item("a1"), fakes.video_item("b1")])
-    # Budget of 100 in the fixture: leave room for exactly UCa (2 units) and 1 more call.
-    yt._quota.record("other", 97)
+    fakes.mock_playlist(router, "UULFa", a_ids)
+    fakes.mock_playlist(router, "UULFb", b_ids)
+    fakes.mock_videos(router, [fakes.video_item(i) for i in a_ids + b_ids])
+    # Budget left: 8 units = pass 1 for both channels (2 + 2), then for UCa's full pass
+    # its 3 playlist pages and one batch of 50 details. The next call goes over budget.
+    yt._quota.record("other", 92)
 
     with pytest.raises(QuotaBudgetExceededError):
         service.sync_catalogs("schedule")
 
-    assert set(_videos(sessions, "UCa")) == {"a1"}
-    assert _videos(sessions, "UCb") == {}
-    assert service.pending_catalog_count() == 1
+    assert set(_videos(sessions, "UCa")) == set(a_ids[:100])
+    assert set(_videos(sessions, "UCb")) == set(b_ids[:50])
+    assert service.pending_catalog_count() == 2
     run = service.last_run(KIND_CATALOG)
     assert run is not None
     assert run.status == "error"
 
     clock.advance(days=1)  # new quota day
     result = service.sync_catalogs("schedule")
-    assert result.channels == 1
-    assert set(_videos(sessions, "UCb")) == {"b1"}
+    assert result.channels == 2
+    assert set(_videos(sessions, "UCa")) == set(a_ids)
+    assert set(_videos(sessions, "UCb")) == set(b_ids)
+    assert service.pending_catalog_count() == 0
 
 
 def test_unsubscribed_channels_are_not_downloaded(

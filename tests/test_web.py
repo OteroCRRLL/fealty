@@ -128,8 +128,8 @@ def test_login_flow_connects_and_syncs_channels(client: TestClient, router: resp
     assert "Your channels (2)" in page
     # Sorted case-insensitively.
     assert page.index("alpha channel") < page.index("Zeta channel")
-    # 1 subscriptions page + 1 (empty) playlist page per channel.
-    assert "3 / 100 units used" in page
+    # 1 subscriptions page + 2 (empty) playlist pages per channel (first pass + full pass).
+    assert "5 / 100 units used" in page
     assert "2 channels, 0 videos" in page  # catalog run summary
     assert client.get("/health").json()["google_connected"] is True
 

@@ -30,13 +30,18 @@ from mytube.config import SyncSettings
 from mytube.google_auth import NotConnectedError
 from mytube.models import DEFAULT_USER_ID, Channel, Subscription, SyncRun, Video
 from mytube.timeparse import parse_api_time
-from mytube.youtube import YouTubeClient
+from mytube.youtube import MAX_RESULTS, YouTubeClient
 
 log = logging.getLogger(__name__)
 
 KIND_SUBSCRIPTIONS = "subscriptions"
 KIND_CATALOG = "catalog"
 KIND_RSS = "rss"
+
+MODE_RECENT = "recent"
+MODE_FULL = "full"
+MODE_CATCH_UP = "catch_up"
+MODE_RSS = "rss"
 
 
 @dataclass(frozen=True)
@@ -284,61 +289,77 @@ class SyncService:
         return len(self._active_channel_ids(catalog_synced=False))
 
     def _catalogs(self) -> CatalogSyncResult:
-        result = CatalogSyncResult()
-        for channel_id in self._active_channel_ids(catalog_synced=False):
-            # Progress is saved per channel, so a stop (e.g. quota) loses at most one channel.
-            new, unavailable = self._store_new_videos(channel_id, catch_up=False)
-            result = replace(
-                result,
-                channels=result.channels + 1,
-                videos_new=result.videos_new + new,
-                unavailable=result.unavailable + unavailable,
-            )
-        return result
+        pending = self._active_channel_ids(catalog_synced=False)
+        new = unavailable = 0
+        # Pass 1: the newest videos of every pending channel, so that if we run out of quota
+        # every channel is already in the feed and only old videos are missing.
+        for channel_id in pending:
+            if not self._known_ids(channel_id):
+                n, u = self._store_new_videos(channel_id, mode=MODE_RECENT)
+                new, unavailable = new + n, unavailable + u
+        # Pass 2: the rest of each catalog, newest first, saved every 50 videos.
+        for channel_id in pending:
+            n, u = self._store_new_videos(channel_id, mode=MODE_FULL)
+            new, unavailable = new + n, unavailable + u
+        return CatalogSyncResult(channels=len(pending), videos_new=new, unavailable=unavailable)
 
     def _known_ids(self, channel_id: str) -> set[str]:
         with self._sessions() as s:
             return set(s.scalars(select(Video.id).where(Video.channel_id == channel_id)))
 
     def _store_new_videos(
-        self, channel_id: str, *, catch_up: bool, candidate_ids: list[str] | None = None
+        self, channel_id: str, *, mode: str, candidate_ids: list[str] | None = None
     ) -> tuple[int, int]:
         """Fetch and store videos of a channel we don't know yet. Returns (new, unavailable).
 
-        ``candidate_ids`` given: only those (from RSS). Otherwise list the playlist via the API,
-        all of it (first download) or until the first known video (``catch_up``).
+        Modes: ``recent`` = newest page only; ``full`` = whole playlist (marks the catalog as
+        downloaded); ``catch_up`` = playlist until the first known video; ``rss`` = only
+        ``candidate_ids``. Videos are saved in batches of 50, newest first, so a stop
+        (e.g. quota) keeps everything fetched so far.
         """
         known = self._known_ids(channel_id)
-        if candidate_ids is None:
+        playlist = long_form_playlist_id(channel_id)
+        if mode == MODE_RSS:
+            ids = candidate_ids or []
+        elif mode == MODE_RECENT:
             ids = list_playlist_video_ids(
-                self._yt, long_form_playlist_id(channel_id), stop_at=known if catch_up else None
+                self._yt, playlist, limit=self._settings.catalog_first_pass_videos
             )
+        elif mode == MODE_CATCH_UP:
+            ids = list_playlist_video_ids(self._yt, playlist, stop_at=known)
         else:
-            ids = candidate_ids
+            ids = list_playlist_video_ids(self._yt, playlist)
         to_fetch = [i for i in ids if i not in known]
-        details = fetch_video_details(self._yt, to_fetch) if to_fetch else {}
-        missing = [i for i in to_fetch if i not in details]
-        now = self._clock()
+
+        new = unavailable = 0
+        for start in range(0, len(to_fetch), MAX_RESULTS):
+            batch = to_fetch[start : start + MAX_RESULTS]
+            details = fetch_video_details(self._yt, batch)
+            missing = [i for i in batch if i not in details]
+            now = self._clock()
+            with self._sessions.begin() as s:
+                new += upsert_videos(s, channel_id, details.values(), now)
+                # Remember unavailable ids (private/deleted) so we don't pay for them again.
+                store_unavailable(s, channel_id, missing, now)
+            unavailable += len(missing)
+
         with self._sessions.begin() as s:
-            new = upsert_videos(s, channel_id, details.values(), now)
-            # Remember unavailable ids (private/deleted) so we don't pay for them again.
-            store_unavailable(s, channel_id, missing, now)
             channel = s.get(Channel, channel_id)
             assert channel is not None
-            if candidate_ids is None and not catch_up:
-                channel.catalog_synced_at = now
-            channel.rss_checked_at = now
+            if mode == MODE_FULL:
+                channel.catalog_synced_at = self._clock()
+            channel.rss_checked_at = self._clock()
         log.info(
             "channel videos stored",
             extra={
                 "channel_id": channel_id,
                 "listed": len(ids),
                 "new": new,
-                "unavailable": len(missing),
-                "mode": "rss" if candidate_ids is not None else "catch_up" if catch_up else "full",
+                "unavailable": unavailable,
+                "mode": mode,
             },
         )
-        return new, len(missing)
+        return new, unavailable
 
     # --- new uploads (RSS) ---------------------------------------------------------------
 
@@ -357,10 +378,10 @@ class SyncService:
             gap = len(rss_ids) >= RSS_MAX_ITEMS and len(unknown) == len(rss_ids) and known
             if gap:
                 # More new uploads than the feed shows: list the playlist until a known video.
-                new, _ = self._store_new_videos(channel_id, catch_up=True)
+                new, _ = self._store_new_videos(channel_id, mode=MODE_CATCH_UP)
                 result = replace(result, catch_ups=result.catch_ups + 1)
             elif unknown:
-                new, _ = self._store_new_videos(channel_id, catch_up=False, candidate_ids=unknown)
+                new, _ = self._store_new_videos(channel_id, mode=MODE_RSS, candidate_ids=unknown)
             else:
                 new = 0
                 with self._sessions.begin() as s:

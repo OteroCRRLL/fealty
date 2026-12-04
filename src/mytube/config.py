@@ -72,6 +72,8 @@ class QuotaSettings(BaseModel):
 class SyncSettings(BaseModel):
     subscriptions_interval_hours: float = Field(default=6.0, gt=0)
     rss_interval_minutes: float = Field(default=60.0, gt=0)
+    # First catalog pass: this many newest videos per channel, before any full catalog.
+    catalog_first_pass_videos: int = Field(default=50, gt=0)
     scheduler_tick_seconds: float = Field(default=60.0, gt=0)
     http_timeout_seconds: float = Field(default=20.0, gt=0)
 
