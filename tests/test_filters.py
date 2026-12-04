@@ -163,3 +163,52 @@ def test_changing_filters_does_not_use_up_the_videos_on_screen(feed: FeedService
     last = feed.current("tab-12345678")
     following = feed.refresh("tab-12345678")
     assert not {c.video_id for c in following.cards} & {c.video_id for c in last.cards}
+
+
+def test_channel_filter_parse_and_allows() -> None:
+    assert SessionFilters.parse("any", "", "UC_abc-1") == SessionFilters(channel="UC_abc-1")
+    assert SessionFilters.parse("any", "", "bad id!") == SessionFilters()  # ignored
+    assert SessionFilters(channel="A").active
+    assert SessionFilters(channel="A").allows(NOW, 600, NOW, CFG, 7, "A")
+    assert not SessionFilters(channel="A").allows(NOW, 600, NOW, CFG, 7, "B")
+
+
+def test_channel_filter_only_gives_that_channel(feed: FeedService) -> None:
+    result = feed.refresh("tab-12345678", SessionFilters(channel="C"))
+    assert result.cards
+    assert {c.channel_id for c in result.cards} == {"C"}
+
+
+def _shown_until_restart(feed: FeedService, session: str, shown: set[str]) -> set[str]:
+    """Refresh until the session is used up and starts again; from then on everything comes
+    back anyway, which would hide a video wrongly used up."""
+    for _ in range(20):
+        result = feed.refresh(session)
+        if result.released_session:
+            return shown
+        shown |= {c.video_id for c in result.cards}
+    raise AssertionError("the session never started again")
+
+
+def test_channel_filter_on_and_off_uses_up_nothing(feed: FeedService) -> None:
+    """Owner: picking a channel in the sidebar and going back to all channels must not use
+    up any video for the session; only a manual Refresh does."""
+    first = feed.refresh("tab-12345678")
+    only_c = feed.refresh("tab-12345678", SessionFilters(channel="C"), release_feed=first.feed_id)
+    back = feed.refresh("tab-12345678", SessionFilters(), release_feed=only_c.feed_id)
+    shown = _shown_until_restart(feed, "tab-12345678", {c.video_id for c in back.cards})
+    # As many videos as in a session where no filter was ever touched: nothing lost. Had
+    # the two filter changes used up their feeds, 20 fewer would show. (Which ones exactly
+    # is random: the few left when a full feed no longer fits go to the next round.)
+    plain = feed.refresh("tab-87654321")
+    plain_shown = _shown_until_restart(feed, "tab-87654321", {c.video_id for c in plain.cards})
+    assert len(shown) == len(plain_shown)
+    assert shown & {c.video_id for c in first.cards}
+
+
+def test_channel_filter_without_release_would_use_up_the_feed(feed: FeedService) -> None:
+    """Guard for the test above: without the release the first feed is used up."""
+    first = feed.refresh("tab-12345678")
+    feed.refresh("tab-12345678", SessionFilters(channel="C"))
+    shown = _shown_until_restart(feed, "tab-12345678", set())
+    assert not {c.video_id for c in first.cards} & shown

@@ -8,6 +8,7 @@ shape the result.
 from __future__ import annotations
 
 import random
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -196,6 +197,7 @@ DURATION_SHORT = "short"
 DURATION_MEDIUM = "medium"
 DURATION_LONG = "long"
 DURATIONS = (DURATION_ANY, DURATION_SHORT, DURATION_MEDIUM, DURATION_LONG)
+CHANNEL_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 @dataclass(frozen=True)
@@ -204,17 +206,22 @@ class SessionFilters:
 
     duration: str = DURATION_ANY
     new_only: bool = False
+    # Only this channel (picked in the sidebar). None = all channels.
+    channel: str | None = None
 
     @classmethod
-    def parse(cls, duration: str | None, new_only: str | bool | None) -> SessionFilters:
+    def parse(
+        cls, duration: str | None, new_only: str | bool | None, channel: str | None = None
+    ) -> SessionFilters:
         """From request parameters; anything unknown means "no filter"."""
         d = duration if duration in DURATIONS else DURATION_ANY
         flag = new_only if isinstance(new_only, bool) else (new_only or "") in ("1", "true", "on")
-        return cls(d, flag)
+        c = channel if channel and CHANNEL_ID_RE.match(channel) else None
+        return cls(d, flag, c)
 
     @property
     def active(self) -> bool:
-        return self.duration != DURATION_ANY or self.new_only
+        return self.duration != DURATION_ANY or self.new_only or self.channel is not None
 
     def allows(
         self,
@@ -223,7 +230,10 @@ class SessionFilters:
         now: datetime,
         cfg: FilterSettings,
         fresh_days: float,
+        channel_id: str | None = None,
     ) -> bool:
+        if self.channel is not None and channel_id != self.channel:
+            return False
         if self.new_only and published_at < now - timedelta(days=fresh_days):
             return False
         if self.duration == DURATION_ANY:

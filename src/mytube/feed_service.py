@@ -318,12 +318,14 @@ class FeedService:
 
     def _allows(
         self, filters: SessionFilters, now: datetime
-    ) -> Callable[[datetime, int | None], bool] | None:
-        """The filters as a test on (published_at, duration), or None if they're off."""
+    ) -> Callable[[datetime, int | None, str], bool] | None:
+        """The filters as a test on (published_at, duration, channel), or None if off."""
         if not filters.active:
             return None
         cfg, days = self._filter_settings, self._settings.fresh_days
-        return lambda published, duration: filters.allows(published, duration, now, cfg, days)
+        return lambda published, duration, channel: filters.allows(
+            published, duration, now, cfg, days, channel
+        )
 
     def _filtered_out(
         self,
@@ -334,7 +336,9 @@ class FeedService:
         allows = self._allows(filters or SessionFilters(), now)
         if allows is None:
             return set()
-        return {vid for vid, _, published, duration in rows if not allows(published, duration)}
+        return {
+            vid for vid, cid, published, duration in rows if not allows(published, duration, cid)
+        }
 
     def _catalog_rows(self, s: Session) -> list[tuple[str, str, datetime, int | None]]:
         """Feed-eligible videos of subscribed channels: (id, channel, published, duration)."""

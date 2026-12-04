@@ -289,13 +289,13 @@ class GuestService:
         rng: random.Random,
         now: datetime,
         session_counts: Counter[str] | None = None,
-        allows: Callable[[datetime, int | None], bool] | None = None,
+        allows: Callable[[datetime, int | None, str], bool] | None = None,
     ) -> list[FeedPick]:
         """Guest picks for a new feed, skipping ``excluded`` videos.
 
         ``session_counts`` says how often each guest channel was shown in this session: only
         the least shown ones are eligible, so every guest is shown once before any repeats
-        (round after round). ``allows`` (session filters) tests (published_at, duration).
+        (round after round). ``allows`` (session filters) tests (published_at, duration, channel).
         """
         if n <= 0:
             return []
@@ -320,7 +320,7 @@ class GuestService:
                     Video.live_content == "none",
                 )
             ):
-                if vid not in excluded and (allows is None or allows(published, duration)):
+                if vid not in excluded and (allows is None or allows(published, duration, cid)):
                     videos[cid].append(GuestVideo(vid, published, views))
         return choose_guests(guests, videos, n, self.settings, rng, now, group_vote)
 
