@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyTube</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+    dt { font-weight: 600; margin-top: .75rem; }
+    dd { margin: 0; font-family: ui-monospace, monospace; }
+    .ok { color: #1a7f37; }
+    .bad { color: #cf222e; }
+  </style>
+</head>
+<body>
+  <h1>MyTube is running</h1>
+  <p>Phase 0: foundations. The feed arrives in later phases.</p>
+  <dl>
+    <dt>Version</dt><dd>{{ status.version }}</dd>
+    <dt>Config file</dt><dd>{{ status.config_file or "(defaults, no config.toml found)" }}</dd>
+    <dt>Database</dt>
+    <dd>
+      {% if status.db_ok %}<span class="ok">OK</span>{% else %}<span class="bad">NOT REACHABLE</span>{% endif %}
+      &middot; {{ status.db_path }} &middot; revision {{ status.db_revision }}
+    </dd>
+    <dt>Log file</dt><dd>{{ status.log_file }}</dd>
+  </dl>
+</body>
+</html>
