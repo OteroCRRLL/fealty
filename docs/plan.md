@@ -33,6 +33,7 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
 ## Phase 3 — The feed
 
 - Feed page with thumbnails: channel-first fair draw, age weighting by channel rhythm, fresh-upload slots, refresh button that doesn't repeat within the session.
+- Per-channel "boost new uploads" setting, chosen by the owner for channels they follow closely: their fresh videos get extra weight in the fresh slots.
 - Tests that check fairness statistically (big channels don't dominate), that fresh videos get their share without taking over, and that refresh does not repeat videos within a session.
 
 **Done when:** the feed shows videos from many different channels; recent uploads show up noticeably more, but old ones still appear; refresh gives a clearly different set; closing the tab and opening a new one makes everything eligible again.

@@ -79,7 +79,7 @@ Each feed of N videos (default 24) is built like this:
    A channel that uploads 3 times a day makes year-old videos rare. A channel that uploads monthly keeps them alive. `half_life_uploads` is in config and can be overridden per channel later.
 5. **Shuffle** the final list, keeping guests spread out (never at the top, never two in a row).
 
-**Fresh slots:** fresh videos are drawn channel-first too, so a channel that uploads 5 times a day cannot fill all fresh slots. Newer ones are preferred. Per-channel "boost my new uploads" tuning can come later, if wanted.
+**Fresh slots:** fresh videos are drawn channel-first too, so a channel that uploads 5 times a day cannot fill all fresh slots. Newer ones are preferred. The owner can mark channels as **boosted** ("I watch their new uploads regularly"). In the fresh slots, a boosted channel is drawn with weight `boost_weight` (config, default 3) instead of 1. Old videos of boosted channels are not affected.
 
 **Session memory on refresh:** every video shown gets an `impression` tagged with a `session_id`. Within the same session, shown videos are excluded from later refreshes. A session is one browser tab: the id lives in the tab's `sessionStorage`, so closing the tab starts a fresh session. This is not a ban: next session, everything is eligible again. If a session runs out of candidates, the oldest impressions of that session are released first.
 
