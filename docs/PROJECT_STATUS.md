@@ -4,9 +4,14 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 0 — Foundations and checks: approved by the owner 2026-12-04**, merged into `main`. Next: Phase 1 (not started). Plan approved 2026-12-04. Repo: private GitHub `origin`.
+**Phase 1 — Google connection and your channels: code done, waiting for the owner** (branch `phase-1-google`, not merged, not pushed).
 
-Phase 0 result: status page at http://127.0.0.1:8000 (`uv run mytube`); 17 tests and ruff pass; spike 1 in `docs/spikes.md` (UULF playlist adopted). Next: Phase 1 (Google connection).
+- Done: OAuth login (PKCE, encrypted refresh token), subscription sync (manual + every 6 h), quota meter, channel list. 59 tests + ruff pass, all against simulated Google.
+- Owner to do: Google Cloud setup (`docs/setup-google.md`), then fill in `.env` (client id/secret; token key already generated) and connect.
+- Not yet verified with real Google: the login and sync end to end (needs the owner's credentials).
+- Then check the "done" criteria in `docs/plan.md` together.
+
+Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spikes.md`).
 
 ## Decisions log
 
@@ -28,10 +33,12 @@ Phase 0 result: status page at http://127.0.0.1:8000 (`uv run mytube`); 17 tests
 | 2026-12-04 | "Open in YouTube" button for non-embeddable videos. |
 | 2026-12-04 | Channel groups: not now. Session filters: to be defined by iterating. |
 | 2026-12-04 | Git + private GitHub repo. |
+| 2026-12-04 | OAuth only, no API key (one fewer secret). Scheduler = small asyncio loop, not APScheduler. |
 
 ## Open questions
 
-- Confirm that an OAuth app "In production" (unverified) avoids the 7-day token expiry (Phase 1).
+- Confirm that an OAuth app "In production" (unverified) avoids the 7-day token expiry. Only time can tell: watch `logs/mytube.log` for `google refresh token rejected` (it includes `token_age_days`).
+- Mini-PC: Google allows http redirect URIs only for localhost; remote login will need HTTPS or a tunnel.
 - ~~Confirm that the `UULF` playlist trick excludes Shorts~~: confirmed in Phase 0 (0/75 errors). Live-stream exclusion still to confirm over full catalogs (Phase 2).
 - Session filters: what they should be (later).
 - GitHub: private repo created and pushed (2026-12-04). Always ask the owner before each push.
