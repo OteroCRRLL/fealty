@@ -12,6 +12,7 @@ import random
 import re
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -76,8 +77,11 @@ class FeedService:
         clock: Clock = utcnow,
         rng: random.Random | None = None,
         user_id: int = DEFAULT_USER_ID,
+        hidden: Callable[[], set[str]] | None = None,
     ) -> None:
         self._sessions = session_factory
+        # Videos never to show (watched or vetoed), provided by the library.
+        self._hidden = hidden or set
         self._settings = settings
         self._clock = clock
         self._rng = rng or random.Random()
@@ -110,14 +114,17 @@ class FeedService:
         with self._sessions() as s:
             catalog = rank_catalog(self._catalog_rows(s))
             shown, fresh_done = self._session_shown(s, session_id)
+        hidden = self._hidden()
 
-        picks = build_feed(catalog, shown, boosted, now, self._settings, self._rng, fresh_done)
+        picks = build_feed(
+            catalog, shown | hidden, boosted, now, self._settings, self._rng, fresh_done
+        )
         released = False
         if len(picks) < self._settings.size and shown:
             # The session has seen (almost) everything: start over instead of a short feed.
             released = True
             self._forget_session(session_id)
-            picks = build_feed(catalog, set(), boosted, now, self._settings, self._rng)
+            picks = build_feed(catalog, hidden, boosted, now, self._settings, self._rng)
 
         feed_id = secrets.token_hex(8)
         with self._sessions.begin() as s:
@@ -141,7 +148,13 @@ class FeedService:
         return result
 
     def open_video(self, session_id: str, feed_id: str, video_id: str) -> FeedCard | None:
-        """Record that a video was opened and put a new one in its place in that feed.
+        """Record that a video was opened and put a new one in its place in that feed."""
+        return self.replace_video(session_id, feed_id, video_id, opened=True)
+
+    def replace_video(
+        self, session_id: str, feed_id: str, video_id: str, opened: bool = False
+    ) -> FeedCard | None:
+        """Put a new video in the place of ``video_id`` in that feed (opened, watched, vetoed).
 
         Returns the replacement card, or None if the video wasn't in the feed (or was already
         replaced, e.g. a double click) or nothing is left to show.
@@ -162,7 +175,8 @@ class FeedService:
             ).first()
             if impression is None:
                 return None
-            impression.opened_at = now
+            if opened:
+                impression.opened_at = now
             impression.replaced_at = now
             position = impression.position
             channels_in_feed = set(
@@ -178,13 +192,20 @@ class FeedService:
             )
             catalog = rank_catalog(self._catalog_rows(s))
             shown, _ = self._session_shown(s, session_id)
-            pick = pick_replacement(catalog, shown, channels_in_feed, self._settings, self._rng)
+            pick = pick_replacement(
+                catalog, shown | self._hidden(), channels_in_feed, self._settings, self._rng
+            )
             if pick is None:
                 return None
             s.add(self._impression(session_id, feed_id, pick, position, now))
         log.info(
-            "video opened",
-            extra={"video_id": video_id, "feed_id": feed_id, "replacement": pick.video_id},
+            "video replaced in feed",
+            extra={
+                "video_id": video_id,
+                "feed_id": feed_id,
+                "opened": opened,
+                "replacement": pick.video_id,
+            },
         )
         cards = self._cards([(pick.video_id, pick.slot, position)], self.boosted_channels())
         return cards[0] if cards else None
