@@ -4,7 +4,7 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): approved 2026-12-04 (fair feed, fresh slots, boost, stable feed with history). Phase 4 (player, watched, veto, watch later, continue watching) in progress on branch `phase-4-player`.
+**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): approved 2026-12-04 (fair feed, fresh slots, boost, stable feed with history). Phase 4 (player, watched, veto, watch later, continue watching): code done, waiting for the owner to test in Brave (the in-browser player is not covered by automated tests). Branch `phase-4-player`.
 
 Real-world numbers from the owner's account: 35 subscriptions synced in ~0.4 s for 1 quota unit; a new subscription appeared after a manual sync (+1). Unsubscribe (-1) is covered by automated tests; the owner chose not to test it manually. OAuth app is in **Testing** mode (owner added as test user), because publishing requires a home page and a privacy policy URL, so a weekly re-login is expected.
 
@@ -33,6 +33,7 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 | 2026-12-04 | Per-channel manual "boost new uploads" (Phase 3). |
 | 2026-12-04 | Fresh slots: weight 1/sqrt(uploads in the window) and at most one per channel per session (unless boosted), after real-data measurement. |
 | 2026-12-04 | Feed is the home page; status/channels page at /status. UI text in English for now. |
+| 2026-12-04 | Watched = 70% played in the in-app player or marked manually; watched and hidden videos never appear in the feed; "watch later" videos still can. |
 | 2026-12-04 | Every commit is pushed to GitHub (standing permission from the owner). |
 | 2026-12-04 | OAuth only, no API key (one fewer secret). Scheduler = small asyncio loop, not APScheduler. |
 
@@ -43,7 +44,7 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 - If published later: confirm that "In production" (unverified) avoids the 7-day token expiry. Only time can tell: watch `logs/mytube.log` for `google refresh token rejected` (it includes `token_age_days`).
 - Mini-PC: Google allows http redirect URIs only for localhost; remote login will need HTTPS or a tunnel.
 - ~~Confirm that the `UULF` playlist trick excludes Shorts~~: confirmed in Phase 0 (0/75 errors). Past live streams are NOT excluded (566 found in Phase 2); kept, as the owner accepts lives. Option to hide them later via `had_live_details`.
-- Deleted/privated videos after the first download are not detected yet (only new uploads are checked). Consider a periodic full re-scan (~2,000 units) or checking videos when shown.
+- Deleted/privated videos: detected when the player reports error 100 (then hidden). Not detected for videos never opened; a periodic re-scan (~2,000 units) remains an option.
 - Session filters: what they should be (later).
 - Option: make regular slots fairer within a session (prefer channels shown less in this session) instead of pure chance.
 - UI language: English for now; ask the owner whether to switch to Spanish (Phase 7 at the latest).
