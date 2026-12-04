@@ -1,0 +1,85 @@
+"""ORM models. Every per-person row carries ``user_id`` (always 1 until multi-user)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import ForeignKey, Index, LargeBinary, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from mytube.clock import utcnow
+from mytube.db import Base
+
+DEFAULT_USER_ID = 1
+
+
+class Channel(Base):
+    """A YouTube channel. Shared data: not tied to a user."""
+
+    __tablename__ = "channel"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str] = mapped_column(Text, default="")
+    thumbnail_url: Mapped[str | None] = mapped_column(String(500))
+    first_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class Subscription(Base):
+    """A user's subscription to a channel. Kept (inactive) after unsubscribing."""
+
+    __tablename__ = "subscription"
+
+    user_id: Mapped[int] = mapped_column(primary_key=True)
+    channel_id: Mapped[str] = mapped_column(
+        ForeignKey("channel.id", ondelete="CASCADE"), primary_key=True
+    )
+    active: Mapped[bool] = mapped_column(default=True)
+    subscribed_at: Mapped[datetime | None]
+    first_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
+    unsubscribed_at: Mapped[datetime | None]
+
+    channel: Mapped[Channel] = relationship(lazy="joined")
+
+
+class OAuthToken(Base):
+    """Encrypted Google refresh token for a user."""
+
+    __tablename__ = "oauth_token"
+
+    user_id: Mapped[int] = mapped_column(primary_key=True)
+    refresh_token_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    scope: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_refresh_ok_at: Mapped[datetime | None]
+    last_refresh_error: Mapped[str | None] = mapped_column(Text)
+    last_refresh_error_at: Mapped[datetime | None]
+
+
+class QuotaUsage(Base):
+    """YouTube API units spent, per quota day (Pacific Time) and endpoint."""
+
+    __tablename__ = "quota_usage"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)  # YYYY-MM-DD
+    endpoint: Mapped[str] = mapped_column(String(64), primary_key=True)
+    units: Mapped[int] = mapped_column(default=0)
+    calls: Mapped[int] = mapped_column(default=0)
+
+
+class SyncRun(Base):
+    """One execution of a sync job, for the status page and diagnosis."""
+
+    __tablename__ = "sync_run"
+    __table_args__ = (Index("ix_sync_run_kind_started", "kind", "started_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(default=DEFAULT_USER_ID)
+    kind: Mapped[str] = mapped_column(String(32))
+    trigger: Mapped[str] = mapped_column(String(16))  # "manual" | "schedule" | "login"
+    started_at: Mapped[datetime] = mapped_column(default=utcnow)
+    finished_at: Mapped[datetime | None]
+    status: Mapped[str] = mapped_column(String(16), default="running")  # running|ok|error
+    units: Mapped[int] = mapped_column(default=0)
+    summary: Mapped[str | None] = mapped_column(Text)
