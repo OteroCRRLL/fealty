@@ -1,0 +1,55 @@
+# Google Cloud setup (one time, ~15 minutes, free)
+
+MyTube needs an OAuth client so it can read your YouTube subscriptions. **Do not add a billing account**: without one, Google cannot charge anything.
+
+Menu names may differ slightly; Google renames things from time to time.
+
+## 1. Create the project
+
+1. Open https://console.cloud.google.com and sign in with the Google account you use on YouTube. Accept the terms if asked.
+2. Top bar → project selector → **New project**. Name: `mytube`. Organisation: none. **Create**, then select it.
+
+## 2. Enable the YouTube Data API
+
+1. Search bar → **YouTube Data API v3** → **Enable**.
+
+## 3. Configure the consent screen (Google Auth Platform)
+
+1. Search bar → **Google Auth Platform** (formerly "OAuth consent screen") → **Get started**.
+2. App name: `MyTube`. User support email: your email. **Next**.
+3. Audience: **External**. **Next**.
+4. Contact email: your email. **Next** → accept the policy → **Create**.
+5. Left menu → **Audience** → **Publish app** → confirm. The status must become **In production**.
+   - Why: in "Testing" mode, Google expires the login after 7 days.
+   - Google will say the app is not verified. That is expected for a personal app: you will see a warning when logging in (step 6).
+   - Do **not** submit the app for verification.
+
+## 4. Create the OAuth client
+
+1. Left menu → **Clients** → **Create client**.
+2. Application type: **Web application**. Name: `MyTube local`.
+3. **Authorised redirect URIs** → **Add URI**: `http://127.0.0.1:8000/auth/callback` (exactly like this).
+4. **Create**. Copy the **Client ID** and the **Client secret**. Google only shows the secret in full now; you can create a new one later if you lose it.
+
+## 5. Put the values in `.env`
+
+Open `.env` in the project folder (with Notepad, for example) and fill in:
+
+```
+MYTUBE_GOOGLE__CLIENT_ID=<the Client ID>
+MYTUBE_GOOGLE__CLIENT_SECRET=<the Client secret>
+```
+
+`MYTUBE_GOOGLE__TOKEN_KEY` is already filled in. Don't change it: if it changes, you will just have to log in again. Never share `.env` or paste it into a chat.
+
+## 6. Connect
+
+1. Start the app (`uv run mytube`) and open http://127.0.0.1:8000.
+2. **Connect with Google** → choose your account.
+3. Warning "Google hasn't verified this app" → **Advanced** → **Go to MyTube (unsafe)**. It is your own app.
+4. Allow "View your YouTube account". You come back to MyTube, and your channels appear after a few seconds (reload the page).
+
+## Troubleshooting
+
+- `redirect_uri_mismatch`: the URI in step 4.3 must be exactly `http://127.0.0.1:8000/auth/callback`, and you must open the app at `127.0.0.1`, not `localhost`.
+- "The Google connection stopped working": log in again. The log file `logs/mytube.log` has a line `google refresh token rejected` with the token's age; please report it.

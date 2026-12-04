@@ -26,7 +26,7 @@ Out of scope for now: Shorts (excluded entirely), live streams (excluded), topic
 | D3 | **SQLite** (single file) via **SQLAlchemy 2 + Alembic** migrations | No database server to install or maintain. Migrations let the schema evolve safely (e.g. adding users later). |
 | D4 | **Server-rendered HTML (Jinja2) + HTMX + a little vanilla JS** for the YouTube IFrame Player | Simple frontend with no build step. HTMX gives partial page updates without a JS framework. Phases 0–6 use a plain, functional look; visual design is its own final phase. |
 | D16 | **Started from a desktop shortcut**, not at Windows startup | Owner's preference. |
-| D5 | **YouTube Data API v3** with an API key + OAuth (read-only scope) | Official, free within quota. OAuth (`youtube.readonly`) is needed to read the owner's subscriptions automatically. |
+| D5 | **YouTube Data API v3** with OAuth only (read-only scope, authorization code + PKCE); no API key | Official, free within quota. OAuth (`youtube.readonly`) is needed to read the owner's subscriptions, and the same token works for every other call, so an API key would only be one more secret. One can be added later if the public-subscriptions fallback is ever needed. |
 | D6 | **RSS feed of the `UULF` playlist** (`/feeds/videos.xml?playlist_id=UULF…`) to detect new uploads | Free, no quota cost, already without Shorts (the channel feed includes them, see `docs/spikes.md`). API calls are used only for catalog backfill and metadata. |
 | D7 | **Uploads-without-Shorts playlist** (`UULF` + channel id suffix) to fetch long-form videos only | Unofficial, but verified in Phase 0 (0 errors in 75 videos, `docs/spikes.md`). The live-stream exclusion gets re-checked over full catalogs in Phase 2. Fallback: `videos.list` duration plus a `/shorts/<id>` redirect check. |
 | D8 | **No Google Cloud billing account** | Without billing, the API cannot charge anything. Exceeding quota just fails until the next day. This is the hard 0 € cap. |
@@ -45,12 +45,12 @@ Brave ──HTTP──> FastAPI app ──> Feed engine ──> SQLite (mytube.d
                     │                              ▲
                     └──> Sync jobs (scheduler) ────┘
                              │
-                             ├── YouTube Data API (OAuth + API key, quota-metered)
+                             ├── YouTube Data API (OAuth, quota-metered)
                              └── YouTube RSS (free)
 ```
 
 - **web/**: routes and templates (feed page, player, settings, channel list, quota meter).
-- **sync/**: subscription sync, catalog backfill, RSS polling, guest discovery. Runs on a schedule (APScheduler) and on demand.
+- **sync/**: subscription sync, catalog backfill, RSS polling, guest discovery. Runs on demand and from a small asyncio background loop started with the app (no extra scheduler library needed). One sync at a time; every run is recorded in `sync_run`.
 - **youtube/**: thin API client. Every call goes through one place that records quota cost and logs it.
 - **feed/**: pure, deterministic-given-a-seed functions that build a feed from DB state. Easy to unit test.
 - **db/**: models and Alembic migrations.
@@ -104,9 +104,10 @@ Goal: useful, coherent, never invasive.
 
 ## 7. Google login (subscription sync)
 
-- One-time setup: create a free Google Cloud project, enable the YouTube Data API, create an API key and an OAuth client. **No billing account.**
+- One-time setup: create a free Google Cloud project, enable the YouTube Data API, create an OAuth client ("Web application", redirect `http://127.0.0.1:8000/auth/callback`). **No billing account.** Step by step: `docs/setup-google.md`.
 - The owner logs in once. The app stores the refresh token encrypted, so it can re-read subscriptions on a schedule (default every 6 h) and on demand.
-- **Known risk:** OAuth apps left in "Testing" mode get refresh tokens that expire after 7 days. Plan: set the app to "In production" without verification. That is allowed for personal use (up to 100 users); Google shows an "unverified app" warning at login, which the owner accepts. To be confirmed in Phase 1. Fallback: make subscriptions public on YouTube and read them with just the API key (no login).
+- **Known risk:** OAuth apps left in "Testing" mode get refresh tokens that expire after 7 days. Plan: set the app to "In production" without verification. That is allowed for personal use (up to 100 users); Google shows an "unverified app" warning at login, which the owner accepts. Only time can confirm it: if Google rejects the refresh token, the app logs `google refresh token rejected` with the token's age in days, and shows a "connect again" button. Fallback: make subscriptions public on YouTube and read them with an API key (no login).
+- **Later, on the mini-PC:** Google only allows `http://` redirect URIs for `localhost`/`127.0.0.1`. Logging in from another device will need HTTPS or an SSH tunnel; to be solved in the mini-PC phase.
 
 ## 8. Quota estimate (< 100 channels)
 
@@ -122,7 +123,7 @@ Expected steady state: well under 1% of the free daily quota. The numbers will b
 
 ## 9. Security & privacy
 
-- Secrets (API key, OAuth client secret, token-encryption key) only in `.env`, which is git-ignored. A `.env.example` holds placeholders.
+- Secrets (OAuth client id/secret, token-encryption key) only in `.env`, which is git-ignored. A `.env.example` holds placeholders.
 - The server listens on `127.0.0.1` only, until the mini-PC phase adds proper access control.
 - No personal data is sent anywhere except Google's own APIs, which the owner logs into.
 
