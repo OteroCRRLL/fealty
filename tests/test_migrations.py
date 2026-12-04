@@ -29,4 +29,4 @@ def test_downgrade_to_baseline_and_back(tmp_path: Path) -> None:
         command.downgrade(cfg, "0001_baseline")
     assert db.current_revision(engine) == "0001_baseline"
     db.upgrade_to_head(engine)
-    assert db.current_revision(engine) == "0002_channels_auth_quota"
+    assert db.current_revision(engine) == db.head_revision()

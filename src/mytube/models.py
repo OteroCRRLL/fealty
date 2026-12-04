@@ -24,6 +24,35 @@ class Channel(Base):
     thumbnail_url: Mapped[str | None] = mapped_column(String(500))
     first_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+    # Full catalog download (API). None = never done.
+    catalog_synced_at: Mapped[datetime | None]
+    # Last check for new uploads through the free RSS feed.
+    rss_checked_at: Mapped[datetime | None]
+
+
+class Video(Base):
+    """A long-form video (from the channel's UULF playlist: no Shorts)."""
+
+    __tablename__ = "video"
+    __table_args__ = (Index("ix_video_channel_published", "channel_id", "published_at"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    channel_id: Mapped[str] = mapped_column(ForeignKey("channel.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str] = mapped_column(Text, default="")
+    published_at: Mapped[datetime]
+    duration_seconds: Mapped[int | None]
+    thumbnail_url: Mapped[str | None] = mapped_column(String(500))
+    view_count: Mapped[int | None]
+    embeddable: Mapped[bool] = mapped_column(default=True)
+    # "none" | "live" | "upcoming" (YouTube's liveBroadcastContent).
+    live_content: Mapped[str] = mapped_column(String(16), default="none")
+    # True if it was ever a live stream or premiere (has liveStreamingDetails).
+    had_live_details: Mapped[bool] = mapped_column(default=False)
+    # False when YouTube no longer returns it (deleted or private).
+    available: Mapped[bool] = mapped_column(default=True)
+    first_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
 
 class Subscription(Base):

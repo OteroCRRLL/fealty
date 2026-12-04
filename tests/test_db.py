@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine
 
 from mytube import db
@@ -20,6 +19,5 @@ def test_upgrade_creates_db_and_reaches_head(tmp_path: Path) -> None:
     engine = db.make_engine(tmp_path / "nested" / "x.db")
     assert db.current_revision(engine) is None
     db.upgrade_to_head(engine)
-    head = ScriptDirectory.from_config(db.alembic_config(engine)).get_current_head()
-    assert db.current_revision(engine) == head
+    assert db.current_revision(engine) == db.head_revision()
     assert db.is_reachable(engine)
