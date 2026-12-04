@@ -32,6 +32,12 @@ boost_weight = 3          # In those slots, a boosted channel counts 3 times.
 half_life_uploads = 50    # Within a channel, a video weighs half every 50 newer uploads...
 explore_share = 0.15      # ...but 15% of picks are uniform over the whole catalog (old gems).
 
+[player]
+watched_threshold = 0.7        # Played 70% of a video = watched.
+progress_interval_seconds = 5  # Save the position every 5 seconds.
+resume_min_seconds = 10        # Shorter than this was just a peek: don't offer to resume.
+shelf_size = 8                 # Videos in "Continue watching" / "Watch later" on the feed page.
+
 [logging]
 dir = "logs"
 file_name = "mytube.log"

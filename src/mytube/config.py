@@ -96,6 +96,17 @@ class FeedSettings(BaseModel):
     explore_share: float = Field(default=0.15, ge=0, le=1)
 
 
+class PlayerSettings(BaseModel):
+    # A video counts as watched once this share of it has been played.
+    watched_threshold: float = Field(default=0.7, gt=0, le=1)
+    # How often the player saves the position (seconds).
+    progress_interval_seconds: int = Field(default=5, ge=1, le=60)
+    # Don't offer to resume before this many seconds (it was just a peek).
+    resume_min_seconds: int = Field(default=10, ge=0)
+    # Max videos in the "Continue watching" and "Watch later" rows of the feed page.
+    shelf_size: int = Field(default=8, ge=1, le=50)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="MYTUBE_",
@@ -112,6 +123,7 @@ class Settings(BaseSettings):
     quota: QuotaSettings = QuotaSettings()
     sync: SyncSettings = SyncSettings()
     feed: FeedSettings = FeedSettings()
+    player: PlayerSettings = PlayerSettings()
 
     @property
     def oauth_redirect_uri(self) -> str:

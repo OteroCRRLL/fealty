@@ -146,3 +146,22 @@ class Impression(Base):
     opened_at: Mapped[datetime | None]
     # Set when the video was opened and another one took its place in the same feed.
     replaced_at: Mapped[datetime | None]
+
+
+class VideoState(Base):
+    """What a user did with a video. Only explicit actions and playback land here."""
+
+    __tablename__ = "video_state"
+    __table_args__ = (Index("ix_video_state_progress", "user_id", "progress_updated_at"),)
+
+    user_id: Mapped[int] = mapped_column(primary_key=True)
+    video_id: Mapped[str] = mapped_column(
+        ForeignKey("video.id", ondelete="CASCADE"), primary_key=True
+    )
+    watched_at: Mapped[datetime | None]
+    watched_source: Mapped[str | None] = mapped_column(String(16))  # "player" | "manual"
+    vetoed_at: Mapped[datetime | None]
+    later_at: Mapped[datetime | None]  # "Watch later"
+    # Playback position in the in-app player, for "Continue watching".
+    position_seconds: Mapped[int | None]
+    progress_updated_at: Mapped[datetime | None]
