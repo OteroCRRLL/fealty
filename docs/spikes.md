@@ -122,3 +122,16 @@ Fix: a creator's vote is `min(1, wide_creator_links / channels it points at)`. C
 | 40 | 21 | 5 (24%) | also TuxBird and videogamedunkey: no gain |
 
 After the fix (25 refreshes, one session), the most named recommenders on guest cards are TheLazyPeon 24%, The Wild Project 20%, Asmongold TV 20% and Magic The Noah 18%.
+
+### Spike 5 — Session filters on a copy of the real database (2026-12-04)
+
+| Filter | Cards per refresh (6 refreshes, one session) | Lengths in the last feed | Median time per feed |
+|---|---|---|---|
+| none | 24 ×6 | 9–69 min | 778 ms |
+| Short | 24 ×6 | 0–14 min | 842 ms |
+| Medium | 24 ×6 | 15–36 min | 676 ms |
+| Long | 24 ×6 | 41–326 min | 670 ms |
+| Only new | 24, 24, 24, 24, 5, 0 | — | 709 ms |
+| Short + only new | 24, 10, 0, 0, 0, 0 | — | 753 ms |
+
+About 100 videos were published in the last 7 days. Feed time has crept up from 0.4 s (spike 3) to about 0.7 s, because the copy's sessions keep growing and guests were added. It is still fine for a click; if it bothers us, profile it in phase 7.

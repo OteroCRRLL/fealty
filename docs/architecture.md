@@ -141,4 +141,16 @@ Measured in Phase 2 (`docs/spikes.md`, spike 2): first full download of 36 chann
 
 ## 10. Future (not planned in detail)
 
-Session filters (to be designed by iterating), channel groups, per-channel tuning UI, Google Takeout history import, Docker on the mini-PC, TV/projector-friendly UI, multiple users.
+More session filters (channel picks, no guests…), channel groups, per-channel tuning UI, Google Takeout history import, Docker on the mini-PC, TV/projector-friendly UI, multiple users.
+
+
+## Session filters (phase 6)
+
+Filters are per browser tab, kept in sessionStorage and sent with every feed request. They are never stored on the server, and changing them gives a new feed.
+
+- **Length:** Short (< `short_max_minutes`, 15), Medium (15–40) or Long (> `long_min_minutes`, 40). Videos with an unknown length never match a length filter.
+- **Only new:** published in the last `[feed] fresh_days` (7).
+- How they apply:
+  - Ranks still come from the whole catalog; non-matching videos are only excluded.
+  - Replacements (an opened or hidden card) and guest videos respect the filters.
+  - When too few videos match, the feed is short and says so. The session is **not** started over, so nothing repeats.

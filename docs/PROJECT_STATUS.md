@@ -4,7 +4,7 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): approved 2026-12-04 (fair feed, fresh slots, boost, stable feed with history). Phase 4 (player, watched, veto, watch later, continue watching): approved 2026-12-04 after testing in Brave. Phase 5 (guests): approved 2026-12-04 (with the reaction-channel vote fix, spike 4c). Phase 6 (comfort): settings page and desktop shortcut done; session filters waiting for the owner to say which ones. Branch `phase-6-comfort`.
+**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): approved 2026-12-04 (fair feed, fresh slots, boost, stable feed with history). Phase 4 (player, watched, veto, watch later, continue watching): approved 2026-12-04 after testing in Brave. Phase 5 (guests): approved 2026-12-04 (with the reaction-channel vote fix, spike 4c). Phase 6 (comfort): settings page, desktop shortcut and session filters (length, only new) done, waiting for the owner to try them. Branch `phase-6-comfort`.
 
 Real-world numbers from the owner's account: 35 subscriptions synced in ~0.4 s for 1 quota unit; a new subscription appeared after a manual sync (+1). Unsubscribe (-1) is covered by automated tests; the owner chose not to test it manually. OAuth app is in **Testing** mode (owner added as test user), because publishing requires a home page and a privacy policy URL, so a weekly re-login is expected.
 
@@ -37,6 +37,7 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 | 2026-12-04 | Guests: signals counted per creator (channels featuring each other = one); brands removed by hand with "Not interested" (no automatic brand filter); each guest shown once per session round. |
 | 2026-12-04 | Creators pointing at > 100 channels (reaction channels) get a proportionally smaller vote: guests 50 → 25, Asmongold on guest cards 53% → 20%. |
 | 2026-12-04 | Settings page stores changes in `data/settings.json`, applied on top of `config.toml`, live, without a restart. The desktop shortcut runs `.venv\Scripts\mytube.exe` directly (not `uv`) and opens Brave. The icon is teal, not YouTube red (their logo is a trademark). |
+| 2026-12-04 | First session filters: length (short/medium/long) and only new. Chosen by the owner from: length, only new, pick channels, no guests. |
 | 2026-12-04 | Every commit is pushed to GitHub (standing permission from the owner). |
 | 2026-12-04 | OAuth only, no API key (one fewer secret). Scheduler = small asyncio loop, not APScheduler. |
 
