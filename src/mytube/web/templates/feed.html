@@ -96,7 +96,8 @@
       }));
       showFilters();
       sessionStorage.removeItem(VIEW_KEY);
-      load("/feed/new");
+      // Not a Refresh: the videos on screen stay available in this session.
+      load("/feed/new", meta.feedId ? { release: meta.feedId } : {});
     }
     filtersForm.addEventListener("change", saveFilters);
     clearFilters.addEventListener("click", () => {

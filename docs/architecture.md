@@ -154,3 +154,4 @@ Filters are per browser tab, kept in sessionStorage and sent with every feed req
   - Ranks still come from the whole catalog; non-matching videos are only excluded.
   - Replacements (an opened or hidden card) and guest videos respect the filters.
   - When too few videos match, the feed is short and says so. The session is **not** started over, so nothing repeats.
+  - **Changing a filter is not a Refresh.** The feed being left is marked `released_at`, and its videos (except the opened ones) can come back in the session. Only a manual Refresh uses up the videos on screen.

@@ -150,6 +150,9 @@ class Impression(Base):
     opened_at: Mapped[datetime | None]
     # Set when the video was opened and another one took its place in the same feed.
     replaced_at: Mapped[datetime | None]
+    # Set when its feed was left by changing the session filters (not by Refresh): the video
+    # counts as not shown, so it can come back in this session (unless it was opened).
+    released_at: Mapped[datetime | None]
 
 
 class VideoState(Base):

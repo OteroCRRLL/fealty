@@ -141,3 +141,25 @@ def test_guest_videos_respect_filters(sessions: sessionmaker[Session], clock: Fa
     assert len(short) == 10  # the guest slots went to regular short videos
     long_cards = feed.refresh("tab-87654321", SessionFilters("long")).cards
     assert [c.video_id for c in long_cards if c.slot == SLOT_GUEST] == ["G-long"]
+
+
+def test_changing_filters_does_not_use_up_the_videos_on_screen(feed: FeedService) -> None:
+    """Regression (owner): after changing a filter, the videos of the previous feed never
+    came back in the session. Only Refresh (or opening a video) should use them up."""
+    first = feed.refresh("tab-12345678")
+    opened = first.cards[0].video_id
+    feed.open_video("tab-12345678", first.feed_id, opened)
+    on_screen = feed.current("tab-12345678")
+    # Filter on, then off again: both changes release the feed being left.
+    short = feed.refresh("tab-12345678", SessionFilters("short"), release_feed=on_screen.feed_id)
+    back = feed.refresh("tab-12345678", SessionFilters(), release_feed=short.feed_id)
+    seen_later: set[str] = {c.video_id for c in back.cards}
+    for _ in range(6):
+        seen_later |= {c.video_id for c in feed.refresh("tab-12345678").cards}
+    released = {c.video_id for c in on_screen.cards} - {opened}
+    assert released & seen_later  # they can come back...
+    assert opened not in seen_later  # ...but an opened video stays used up
+    # A manual Refresh (no release) uses the feed up, as before.
+    last = feed.current("tab-12345678")
+    following = feed.refresh("tab-12345678")
+    assert not {c.video_id for c in following.cards} & {c.video_id for c in last.cards}

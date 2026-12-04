@@ -38,6 +38,7 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 | 2026-12-04 | Creators pointing at > 100 channels (reaction channels) get a proportionally smaller vote: guests 50 → 25, Asmongold on guest cards 53% → 20%. |
 | 2026-12-04 | Settings page stores changes in `data/settings.json`, applied on top of `config.toml`, live, without a restart. The desktop shortcut runs `.venv\Scripts\mytube.exe` directly (not `uv`) and opens Brave. The icon is teal, not YouTube red (their logo is a trademark). |
 | 2026-12-04 | First session filters: length (short/medium/long) and only new. Chosen by the owner from: length, only new, pick channels, no guests. |
+| 2026-12-04 | Changing a session filter doesn't use up the videos on screen (owner's request); only Refresh and opening a video do. |
 | 2026-12-04 | Every commit is pushed to GitHub (standing permission from the owner). |
 | 2026-12-04 | OAuth only, no API key (one fewer secret). Scheduler = small asyncio loop, not APScheduler. |
 

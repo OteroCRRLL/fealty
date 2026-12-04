@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from mytube.clock import Clock, utcnow
@@ -124,16 +124,26 @@ class FeedService:
             raise FeedNotFoundError(index)
         return self._load(session_id, feed_ids[index - 1], feed_ids)
 
-    def refresh(self, session_id: str, filters: SessionFilters | None = None) -> FeedResult:
+    def refresh(
+        self,
+        session_id: str,
+        filters: SessionFilters | None = None,
+        release_feed: str | None = None,
+    ) -> FeedResult:
         """A brand-new feed, excluding everything shown in this session.
 
         With session ``filters`` on, videos that don't match are left out; if too few match,
         the feed is short (the session is not started over, see ``filters_exhausted``).
+
+        ``release_feed``: the feed on screen is being left because the filters changed, not
+        by Refresh. Its videos (except the opened ones) count as not shown in this session.
         """
         _check_session(session_id)
         filters = filters or SessionFilters()
         start = time.perf_counter()
         now = self._clock()
+        if release_feed:
+            self._release(session_id, release_feed, now)
         boosted = self.boosted_channels()
         with self._sessions() as s:
             rows = self._catalog_rows(s)
@@ -353,7 +363,12 @@ class FeedService:
         for video_id, channel_id, slot in s.execute(
             select(Impression.video_id, Video.channel_id, Impression.slot)
             .join(Video, Video.id == Impression.video_id)
-            .where(Impression.user_id == self._user_id, Impression.session_id == session_id)
+            .where(
+                Impression.user_id == self._user_id,
+                Impression.session_id == session_id,
+                # Feeds left by a filter change don't count, except videos that were opened.
+                (Impression.released_at.is_(None)) | (Impression.opened_at.is_not(None)),
+            )
         ):
             shown.add(video_id)
             if slot == SLOT_FRESH:
@@ -373,6 +388,22 @@ class FeedService:
                     .order_by(func.min(Impression.id))
                 )
             )
+
+    def _release(self, session_id: str, feed_id: str, now: datetime) -> None:
+        if not FEED_ID_RE.match(feed_id):
+            return
+        with self._sessions.begin() as s:
+            released = s.execute(
+                update(Impression)
+                .where(
+                    Impression.user_id == self._user_id,
+                    Impression.session_id == session_id,
+                    Impression.feed_id == feed_id,
+                    Impression.released_at.is_(None),
+                )
+                .values(released_at=now)
+            ).rowcount
+        log.info("feed released by a filter change", extra={"feed_id": feed_id, "videos": released})
 
     def _forget_session(self, session_id: str) -> None:
         with self._sessions.begin() as s:

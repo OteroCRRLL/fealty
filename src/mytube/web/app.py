@@ -307,10 +307,15 @@ def create_app(
 
     @app.get("/feed/new", response_class=HTMLResponse)
     def feed_new(
-        request: Request, session: str = "", duration: str = "", new_only: str = ""
+        request: Request,
+        session: str = "",
+        duration: str = "",
+        new_only: str = "",
+        release: str = "",
     ) -> HTMLResponse:
+        """A new feed. ``release`` = the feed on screen, when leaving it by a filter change."""
         filters = SessionFilters.parse(duration, new_only)
-        return render_feed(request, lambda: feed.refresh(session, filters))
+        return render_feed(request, lambda: feed.refresh(session, filters, release or None))
 
     @app.get("/feed/view", response_class=HTMLResponse)
     def feed_view(request: Request, session: str = "", index: int = 0) -> HTMLResponse:
