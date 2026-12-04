@@ -19,7 +19,7 @@ from mytube.web.app import create_app
 from tests import fakes
 from tests.conftest import FakeClock
 
-HEAD_REVISION = "0002_channels_auth_quota"
+HEAD_REVISION = db.head_revision()
 
 
 # --- Without Google configured -------------------------------------------------------------
@@ -89,7 +89,11 @@ def test_requests_are_logged_without_query_string(settings: Settings) -> None:
 
 
 @pytest.fixture
-def client(google_settings: Settings, http: httpx.Client, clock: FakeClock) -> Iterator[TestClient]:
+def client(
+    google_settings: Settings, http: httpx.Client, router: respx.Router, clock: FakeClock
+) -> Iterator[TestClient]:
+    # After login the app also downloads catalogs: by default every playlist is empty.
+    router.get(fakes.PLAYLIST_ITEMS_URL).mock(return_value=httpx.Response(200, json={"items": []}))
     app = create_app(google_settings, http=http, clock=clock, start_scheduler=False)
     with TestClient(app, follow_redirects=False) as c:
         yield c
@@ -124,7 +128,9 @@ def test_login_flow_connects_and_syncs_channels(client: TestClient, router: resp
     assert "Your channels (2)" in page
     # Sorted case-insensitively.
     assert page.index("alpha channel") < page.index("Zeta channel")
-    assert "1 / 100 units used" in page
+    # 1 subscriptions page + 1 (empty) playlist page per channel.
+    assert "3 / 100 units used" in page
+    assert "2 channels, 0 videos" in page  # catalog run summary
     assert client.get("/health").json()["google_connected"] is True
 
 

@@ -16,10 +16,11 @@ import httpx
 from fastapi import BackgroundTasks, FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from mytube import __version__, db
+from mytube.catalog import RssClient, channel_stats
 from mytube.clock import Clock, utcnow
 from mytube.config import Settings
 from mytube.google_auth import (
@@ -29,9 +30,16 @@ from mytube.google_auth import (
     OAuthError,
     TokenStore,
 )
-from mytube.models import DEFAULT_USER_ID, Subscription
+from mytube.models import DEFAULT_USER_ID, Video
 from mytube.quota import QuotaBudgetExceededError, QuotaTracker
-from mytube.sync import SyncAlreadyRunningError, SyncService, scheduler_loop
+from mytube.sync import (
+    KIND_CATALOG,
+    KIND_RSS,
+    KIND_SUBSCRIPTIONS,
+    SyncAlreadyRunningError,
+    SyncService,
+    scheduler_loop,
+)
 from mytube.youtube import QuotaExhaustedError, YouTubeApiError, YouTubeClient
 
 log = logging.getLogger(__name__)
@@ -47,6 +55,8 @@ NOTICES: dict[str, tuple[str, str]] = {
     "synced": ("ok", "Subscriptions synced."),
     "sync_failed": ("bad", "Sync failed. Details are in the log file."),
     "sync_running": ("warn", "A sync is already running. Try again in a moment."),
+    "catalog_started": ("ok", "Catalog download started. Reload the page to see progress."),
+    "rss_started": ("ok", "Checking for new uploads. Reload the page in a moment."),
     "not_connected": ("warn", "Connect with Google first."),
     "quota": ("bad", "Daily API quota reached. It resets at midnight Pacific Time."),
 }
@@ -79,7 +89,7 @@ def _build_google(
     oauth = GoogleOAuth(settings.google, settings.oauth_redirect_uri, http)
     credentials = Credentials(oauth, store)
     youtube = YouTubeClient(http, credentials, quota)
-    sync = SyncService(sessions, youtube, settings.sync, clock)
+    sync = SyncService(sessions, youtube, RssClient(http), settings.sync, clock)
     return GoogleServices(oauth, store, credentials, youtube, sync), None
 
 
@@ -184,21 +194,30 @@ def create_app(
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request, notice: str | None = None) -> HTMLResponse:
         with sessions() as s:
-            subs = list(
-                s.scalars(
-                    select(Subscription).where(
-                        Subscription.user_id == DEFAULT_USER_ID, Subscription.active.is_(True)
-                    )
+            channels = channel_stats(s, DEFAULT_USER_ID, clock())
+            eligible_videos = s.scalar(
+                select(func.count(Video.id)).where(
+                    Video.available.is_(True), Video.live_content == "none"
                 )
             )
-        subs.sort(key=lambda sub: sub.channel.title.casefold())
+        last_runs = (
+            {
+                kind: google.sync.last_run(kind)
+                for kind in (KIND_SUBSCRIPTIONS, KIND_CATALOG, KIND_RSS)
+            }
+            if google
+            else {}
+        )
         context = {
             "status": status(),
             "notice": NOTICES.get(notice or ""),
             "google_problem": google_problem,
             "connection": google.store.status() if google else None,
-            "last_sync": google.sync.last_run() if google else None,
-            "subscriptions": subs,
+            "last_runs": last_runs,
+            "sync_running": bool(google and google.sync.is_running),
+            "channels": channels,
+            "pending_catalogs": sum(1 for c in channels if c.catalog_synced_at is None),
+            "eligible_videos": eligible_videos or 0,
             "quota_by_endpoint": quota.by_endpoint_today(),
             "quota_day": quota.quota_day().isoformat(),
             "redirect_uri": settings.oauth_redirect_uri,
@@ -234,7 +253,7 @@ def create_app(
         google.store.save(token.refresh_token, token.scope)
         google.credentials.set_access_token(token)
         log.info("google connected", extra={"scope": token.scope})
-        background.add_task(_sync_quietly, google.sync, "login")
+        background.add_task(_after_login, google.sync)
         return redirect("connected")
 
     @app.post("/auth/disconnect")
@@ -265,9 +284,33 @@ def create_app(
             return redirect("sync_failed")
         return redirect("synced")
 
+    @app.post("/sync/catalogs")
+    def sync_catalogs(background: BackgroundTasks) -> RedirectResponse:
+        if google is None or not is_connected():
+            return redirect("not_connected")
+        if google.sync.is_running:
+            return redirect("sync_running")
+        background.add_task(_run_quietly, google.sync.sync_catalogs, "manual")
+        return redirect("catalog_started")
+
+    @app.post("/sync/new-uploads")
+    def sync_new_uploads(background: BackgroundTasks) -> RedirectResponse:
+        if google is None or not is_connected():
+            return redirect("not_connected")
+        if google.sync.is_running:
+            return redirect("sync_running")
+        background.add_task(_run_quietly, google.sync.check_new_uploads, "manual")
+        return redirect("rss_started")
+
     return app
 
 
-def _sync_quietly(service: SyncService, trigger: str) -> None:
+def _run_quietly(job: Callable[[str], object], trigger: str) -> None:
     with contextlib.suppress(Exception):  # failures are logged and recorded in sync_run
-        service.sync_subscriptions(trigger=trigger)
+        job(trigger)
+
+
+def _after_login(service: SyncService) -> None:
+    """First sync after connecting: channels, then their catalogs."""
+    _run_quietly(service.sync_subscriptions, "login")
+    _run_quietly(service.sync_catalogs, "login")
