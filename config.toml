@@ -8,6 +8,19 @@ port = 8000
 [database]
 path = "data/mytube.db"
 
+[google]
+# client_id, client_secret and token_key live in .env (see .env.example).
+redirect_path = "/auth/callback"   # Must match the redirect URI registered in Google Cloud.
+
+[quota]
+daily_budget = 8_000                     # Of Google's free 10,000 units/day.
+reset_timezone = "America/Los_Angeles"   # Google resets the quota at midnight Pacific Time.
+
+[sync]
+subscriptions_interval_hours = 6
+scheduler_tick_seconds = 60
+http_timeout_seconds = 20
+
 [logging]
 dir = "logs"
 file_name = "mytube.log"

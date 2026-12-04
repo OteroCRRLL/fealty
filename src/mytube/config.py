@@ -13,7 +13,7 @@ import tomllib
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 CONFIG_PATH_ENV = "MYTUBE_CONFIG"
@@ -44,6 +44,37 @@ class LoggingSettings(BaseModel):
         return self.dir / self.file_name
 
 
+class GoogleSettings(BaseModel):
+    """OAuth client for the YouTube Data API. Secrets come from .env, never config.toml."""
+
+    client_id: str = ""
+    client_secret: SecretStr = SecretStr("")
+    # Fernet key used to encrypt the stored refresh token.
+    token_key: SecretStr = SecretStr("")
+    redirect_path: str = "/auth/callback"
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(
+            self.client_id
+            and self.client_secret.get_secret_value()
+            and self.token_key.get_secret_value()
+        )
+
+
+class QuotaSettings(BaseModel):
+    # Google gives 10,000 units/day; we stop earlier to keep headroom.
+    daily_budget: int = Field(default=8_000, gt=0, le=10_000)
+    # Google resets the quota at midnight Pacific Time.
+    reset_timezone: str = "America/Los_Angeles"
+
+
+class SyncSettings(BaseModel):
+    subscriptions_interval_hours: float = Field(default=6.0, gt=0)
+    scheduler_tick_seconds: float = Field(default=60.0, gt=0)
+    http_timeout_seconds: float = Field(default=20.0, gt=0)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="MYTUBE_",
@@ -56,6 +87,13 @@ class Settings(BaseSettings):
     server: ServerSettings = ServerSettings()
     database: DatabaseSettings = DatabaseSettings()
     logging: LoggingSettings = LoggingSettings()
+    google: GoogleSettings = GoogleSettings()
+    quota: QuotaSettings = QuotaSettings()
+    sync: SyncSettings = SyncSettings()
+
+    @property
+    def oauth_redirect_uri(self) -> str:
+        return f"http://{self.server.host}:{self.server.port}{self.google.redirect_path}"
 
     # Where the TOML values came from; shown on the status page.
     config_file: Path | None = None
