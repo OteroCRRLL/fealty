@@ -1,8 +1,9 @@
-<article class="card" data-video="{{ card.video_id }}" data-slot="{{ card.slot }}" data-position="{{ card.position }}">
+<article class="card{% if card.slot == 'guest' %} guest{% endif %}" data-video="{{ card.video_id }}" data-slot="{{ card.slot }}" data-position="{{ card.position }}">
   <div class="actions">
     <button type="button" data-action="later" title="Watch later">+ Later</button>
     <button type="button" data-action="watched" title="I already saw it: never show it again">✓ Seen</button>
     <button type="button" data-action="veto" title="Not interested: never show it again">✕ Hide</button>
+    {% if card.slot == "guest" %}<button type="button" data-action="not_interested" title="Never suggest this channel again">✕ Channel</button>{% endif %}
   </div>
   <a class="open" href="/watch/{{ card.video_id }}">
     <div class="thumb">
@@ -16,5 +17,15 @@
     {% if card.boosted %}<span title="Boosted channel">★</span>{% endif %}
     <a href="https://www.youtube.com/channel/{{ card.channel_id }}" target="_blank" rel="noopener">{{ card.channel_title }}</a>
   </div>
+  {% if card.slot == "guest" %}
+    <div class="meta guest-line">
+      <span class="badge-inline">Guest</span>
+      {% if card.recommended_by %}recommended by {{ card.recommended_by | names }}{% endif %}
+    </div>
+    <div class="meta guest-actions">
+      <a href="https://www.youtube.com/channel/{{ card.channel_id }}?sub_confirmation=1" target="_blank" rel="noopener">Subscribe on YouTube</a>
+      &middot; <button type="button" class="link" data-action="not_interested">Not interested</button>
+    </div>
+  {% endif %}
   <div class="meta">{{ card.view_count | views }}{% if card.view_count is not none %} &middot; {% endif %}{{ card.published_at | ago }}</div>
 </article>

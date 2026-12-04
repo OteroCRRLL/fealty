@@ -59,3 +59,8 @@ main { padding: 1.5rem; }
 .toolbar form { display: inline; }
 .toolbar .on { background: #dafbe1; }
 .description { white-space: pre-wrap; background: #fff; border: 1px solid #eee; border-radius: 8px; padding: 1rem; }
+
+/* Guest cards */
+.card.guest .thumb { outline: 2px dashed #8250df; outline-offset: 2px; }
+.badge-inline { background: #8250df; color: #fff; font-size: .7rem; padding: .05rem .35rem; border-radius: 4px; margin-right: .25rem; }
+button.link { background: none; border: none; padding: 0; color: #0969da; text-decoration: underline; font: inherit; cursor: pointer; }

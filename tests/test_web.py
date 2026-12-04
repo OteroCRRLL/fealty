@@ -377,3 +377,33 @@ def test_hidden_attribute_wins_over_display_rules(client: TestClient) -> None:
     # panel covered every playing video and blocked its controls.
     css = client.get("/static/style.css").text
     assert "[hidden] { display: none !important; }" in css
+
+
+# --- Guests --------------------------------------------------------------------------------
+
+
+def test_status_page_has_guest_section(client: TestClient, router: respx.Router) -> None:
+    assert client.post("/sync/guests").headers["location"] == "/status?notice=not_connected"
+    _connect_with_videos(client, router)
+    page = client.get("/status").text
+    assert 'id="guests"' in page
+    assert "Find guest channels" in page
+    assert "None yet" in page
+
+
+def test_dismiss_guest_route(client: TestClient) -> None:
+    resp = client.post("/guests/UCX/dismiss", data={"dismissed": "1"})
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/status#guests"
+    assert client.post("/guests/UCX/dismiss", data={"dismissed": "0"}).status_code == 303
+
+
+def test_not_interested_on_a_regular_card_is_harmless(
+    client: TestClient, router: respx.Router
+) -> None:
+    _connect_with_videos(client, router)
+    first = client.get("/feed/current?session=tab-12345678").text
+    feed_id = first.split('data-feed-id="')[1].split('"')[0]
+    form = {"session": "tab-12345678", "feed_id": feed_id, "action": "not_interested"}
+    assert client.post("/feed/action", data={**form, "video_id": "nope"}).status_code == 400
+    assert client.post("/feed/action", data={**form, "video_id": "a1"}).status_code in (200, 204)

@@ -109,7 +109,7 @@
     }
 
     async function onAction(event) {
-      const button = event.target.closest(".actions button");
+      const button = event.target.closest(".actions button, button[data-action]");
       if (!button) return;
       event.preventDefault();
       const card = button.closest(".card");

@@ -31,7 +31,7 @@ from mytube.feed_service import (
     FeedService,
     InvalidSessionError,
 )
-from mytube.formatting import format_ago, format_duration, format_views
+from mytube.formatting import format_ago, format_duration, format_names, format_views
 from mytube.google_auth import (
     Credentials,
     GoogleOAuth,
@@ -39,11 +39,13 @@ from mytube.google_auth import (
     OAuthError,
     TokenStore,
 )
+from mytube.guests import GuestService
 from mytube.library import LibraryService, UnknownVideoError
-from mytube.models import DEFAULT_USER_ID, Video
+from mytube.models import DEFAULT_USER_ID, Subscription, Video
 from mytube.quota import QuotaBudgetExceededError, QuotaTracker
 from mytube.sync import (
     KIND_CATALOG,
+    KIND_GUESTS,
     KIND_RSS,
     KIND_SUBSCRIPTIONS,
     SyncAlreadyRunningError,
@@ -71,6 +73,7 @@ NOTICES: dict[str, tuple[str, str]] = {
     "sync_running": ("warn", "A sync is already running. Try again in a moment."),
     "catalog_started": ("ok", "Catalog download started. Reload the page to see progress."),
     "rss_started": ("ok", "Checking for new uploads. Reload the page in a moment."),
+    "guests_started": ("ok", "Looking for guest channels. Reload the page in a minute."),
     "not_connected": ("warn", "Connect with Google first."),
     "unknown_channel": ("bad", "Unknown channel."),
     "quota": ("bad", "Daily API quota reached. It resets at midnight Pacific Time."),
@@ -92,6 +95,7 @@ def _build_google(
     http: httpx.Client,
     quota: QuotaTracker,
     clock: Clock,
+    guests: GuestService,
 ) -> tuple[GoogleServices | None, str | None]:
     """Returns (services, problem). ``problem`` explains why Google is unavailable."""
     if not settings.google.is_configured:
@@ -104,7 +108,7 @@ def _build_google(
     oauth = GoogleOAuth(settings.google, settings.oauth_redirect_uri, http)
     credentials = Credentials(oauth, store)
     youtube = YouTubeClient(http, credentials, quota)
-    sync = SyncService(sessions, youtube, RssClient(http), settings.sync, clock)
+    sync = SyncService(sessions, youtube, RssClient(http), settings.sync, clock, guests)
     return GoogleServices(oauth, store, credentials, youtube, sync), None
 
 
@@ -125,15 +129,17 @@ def create_app(
     own_http = http is None
     http_client = http or httpx.Client(timeout=settings.sync.http_timeout_seconds)
     quota = QuotaTracker(sessions, settings.quota, clock)
-    google, google_problem = _build_google(settings, sessions, http_client, quota, clock)
+    guests = GuestService(sessions, settings.guests, clock)
+    google, google_problem = _build_google(settings, sessions, http_client, quota, clock, guests)
 
     templates = Jinja2Templates(directory=TEMPLATES_DIR)
     templates.env.filters["localtime"] = _localtime
     templates.env.filters["duration"] = format_duration
     templates.env.filters["ago"] = lambda value: format_ago(value, clock())
     templates.env.filters["views"] = format_views
+    templates.env.filters["names"] = format_names
     library = LibraryService(sessions, settings.player, clock)
-    feed = FeedService(sessions, settings.feed, clock, hidden=library.hidden_ids)
+    feed = FeedService(sessions, settings.feed, clock, hidden=library.hidden_ids, guests=guests)
 
     def is_connected() -> bool:
         return google is not None and google.store.status().connected
@@ -218,14 +224,20 @@ def create_app(
         with sessions() as s:
             channels = channel_stats(s, DEFAULT_USER_ID, clock())
             eligible_videos = s.scalar(
-                select(func.count(Video.id)).where(
-                    Video.available.is_(True), Video.live_content == "none"
+                select(func.count(Video.id))
+                .join(Subscription, Subscription.channel_id == Video.channel_id)
+                .where(
+                    Subscription.user_id == DEFAULT_USER_ID,
+                    Subscription.active.is_(True),
+                    Video.available.is_(True),
+                    Video.live_content == "none",
                 )
             )
+        guest_list = guests.guests(include_dismissed=True)
         last_runs = (
             {
                 kind: google.sync.last_run(kind)
-                for kind in (KIND_SUBSCRIPTIONS, KIND_CATALOG, KIND_RSS)
+                for kind in (KIND_SUBSCRIPTIONS, KIND_CATALOG, KIND_RSS, KIND_GUESTS)
             }
             if google
             else {}
@@ -244,6 +256,9 @@ def create_app(
             "quota_by_endpoint": quota.by_endpoint_today(),
             "quota_day": quota.quota_day().isoformat(),
             "redirect_uri": settings.oauth_redirect_uri,
+            "guests": guest_list,
+            "guest_recommenders": guests.recommenders(g.channel_id for g in guest_list),
+            "guest_settings": settings.guests,
         }
         return templates.TemplateResponse(request, "status.html", context)
 
@@ -311,6 +326,11 @@ def create_app(
             elif action == "later":
                 library.set_later(video_id, True)
                 return Response(status_code=204)
+            elif action == "not_interested":
+                found = library.video(video_id)
+                if found is None:
+                    return Response(status_code=400)
+                guests.set_dismissed(found[0].channel_id, True)
             else:
                 return Response(status_code=400)
             card = feed.replace_video(session, feed_id, video_id)
@@ -460,6 +480,20 @@ def create_app(
             return redirect("sync_running")
         background.add_task(_run_quietly, google.sync.sync_catalogs, "manual")
         return redirect("catalog_started")
+
+    @app.post("/sync/guests")
+    def sync_guests(background: BackgroundTasks) -> RedirectResponse:
+        if google is None or not is_connected():
+            return redirect("not_connected")
+        if google.sync.is_running:
+            return redirect("sync_running")
+        background.add_task(_run_quietly, google.sync.discover_guests, "manual")
+        return redirect("guests_started")
+
+    @app.post("/guests/{channel_id}/dismiss")
+    def dismiss_guest(channel_id: str, dismissed: Annotated[str, Form()] = "1") -> RedirectResponse:
+        guests.set_dismissed(channel_id, dismissed == "1")
+        return RedirectResponse("/status#guests", status_code=303)
 
     @app.post("/sync/new-uploads")
     def sync_new_uploads(background: BackgroundTasks) -> RedirectResponse:

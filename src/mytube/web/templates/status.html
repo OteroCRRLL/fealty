@@ -56,8 +56,9 @@
     <form method="post" action="/sync/subscriptions"><button>Sync subscriptions now</button></form>
     <form method="post" action="/sync/catalogs"><button>Download missing catalogs{% if pending_catalogs %} ({{ pending_catalogs }}){% endif %}</button></form>
     <form method="post" action="/sync/new-uploads"><button>Check for new uploads</button></form>
+    <form method="post" action="/sync/guests"><button>Find guest channels</button></form>
     <table class="runs">
-      {% for kind, label in [("subscriptions", "Subscriptions"), ("catalog", "Catalogs"), ("rss", "New uploads")] %}
+      {% for kind, label in [("subscriptions", "Subscriptions"), ("catalog", "Catalogs"), ("rss", "New uploads"), ("guests", "Guests")] %}
         {% set run = last_runs.get(kind) %}
         <tr><td>{{ label }}</td>
           {% if run %}
@@ -109,6 +110,38 @@
       </table>
     {% else %}
       <p class="muted">No channels yet.</p>
+    {% endif %}
+  </section>
+
+  <section id="guests">
+    <h2>Guest channels ({{ guests | rejectattr("dismissed") | list | length }})</h2>
+    <p class="muted">
+      Channels you don't follow, recommended by at least {{ guest_settings.min_signals }} creators you follow
+      (featured on their channel page or mentioned in their videos).
+      {% if guest_settings.share > 0 %}About {{ (guest_settings.share * 100) | round | int }}% of the feed.{% else %}Turned off (<code>[guests] share = 0</code>).{% endif %}
+    </p>
+    {% if guests %}
+      <table class="channels">
+        <tr><th>Channel</th><th title="Different creators recommending it">Score</th><th>Recommended by</th><th></th></tr>
+        {% for g in guests %}
+          <tr class="{{ 'muted' if g.dismissed else '' }}">
+            <td><a href="https://www.youtube.com/channel/{{ g.channel_id }}" target="_blank" rel="noopener">{{ g.title or g.channel_id }}</a></td>
+            <td class="num">{{ g.score }}</td>
+            <td>{{ guest_recommenders.get(g.channel_id, []) | join(", ") }}</td>
+            <td>
+              <form method="post" action="/guests/{{ g.channel_id }}/dismiss">
+                {% if g.dismissed %}
+                  <input type="hidden" name="dismissed" value="0"><button>Show again</button>
+                {% else %}
+                  <input type="hidden" name="dismissed" value="1"><button>Not interested</button>
+                {% endif %}
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p class="muted">None yet. They are looked for once a day, after all catalogs are downloaded.</p>
     {% endif %}
   </section>
 
