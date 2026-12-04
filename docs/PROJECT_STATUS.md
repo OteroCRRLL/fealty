@@ -4,7 +4,7 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed) in progress on branch `phase-3-feed`.
+**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): code done and measured on real data (spike 3), waiting for the owner to try it. Branch `phase-3-feed`.
 
 Real-world numbers from the owner's account: 35 subscriptions synced in ~0.4 s for 1 quota unit; a new subscription appeared after a manual sync (+1). Unsubscribe (-1) is covered by automated tests; the owner chose not to test it manually. OAuth app is in **Testing** mode (owner added as test user), because publishing requires a home page and a privacy policy URL, so a weekly re-login is expected.
 
@@ -31,6 +31,8 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 | 2026-12-04 | Channel groups: not now. Session filters: to be defined by iterating. |
 | 2026-12-04 | Git + private GitHub repo. |
 | 2026-12-04 | Per-channel manual "boost new uploads" (Phase 3). |
+| 2026-12-04 | Fresh slots: weight 1/sqrt(uploads in the window) and at most one per channel per session (unless boosted), after real-data measurement. |
+| 2026-12-04 | Feed is the home page; status/channels page at /status. UI text in English for now. |
 | 2026-12-04 | Every commit is pushed to GitHub (standing permission from the owner). |
 | 2026-12-04 | OAuth only, no API key (one fewer secret). Scheduler = small asyncio loop, not APScheduler. |
 
@@ -43,4 +45,6 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 - ~~Confirm that the `UULF` playlist trick excludes Shorts~~: confirmed in Phase 0 (0/75 errors). Past live streams are NOT excluded (566 found in Phase 2); kept, as the owner accepts lives. Option to hide them later via `had_live_details`.
 - Deleted/privated videos after the first download are not detected yet (only new uploads are checked). Consider a periodic full re-scan (~2,000 units) or checking videos when shown.
 - Session filters: what they should be (later).
+- Option: make regular slots fairer within a session (prefer channels shown less in this session) instead of pure chance.
+- UI language: English for now; ask the owner whether to switch to Spanish (Phase 7 at the latest).
 - GitHub: private repo created and pushed (2026-12-04). Always ask the owner before each push.
