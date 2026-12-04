@@ -28,6 +28,7 @@ from mytube.catalog import (
 from mytube.clock import Clock, utcnow
 from mytube.config import SyncSettings
 from mytube.google_auth import NotConnectedError
+from mytube.guests import GuestService, GuestSyncResult
 from mytube.models import DEFAULT_USER_ID, Channel, Subscription, SyncRun, Video
 from mytube.timeparse import parse_api_time
 from mytube.youtube import MAX_RESULTS, YouTubeClient
@@ -37,6 +38,7 @@ log = logging.getLogger(__name__)
 KIND_SUBSCRIPTIONS = "subscriptions"
 KIND_CATALOG = "catalog"
 KIND_RSS = "rss"
+KIND_GUESTS = "guests"
 
 MODE_RECENT = "recent"
 MODE_FULL = "full"
@@ -100,7 +102,7 @@ class RssSyncResult:
         )
 
 
-R = TypeVar("R", SubscriptionSyncResult, CatalogSyncResult, RssSyncResult)
+R = TypeVar("R", SubscriptionSyncResult, CatalogSyncResult, RssSyncResult, GuestSyncResult)
 
 
 class SyncAlreadyRunningError(RuntimeError):
@@ -193,8 +195,10 @@ class SyncService:
         rss: RssClient,
         settings: SyncSettings,
         clock: Clock = utcnow,
+        guests: GuestService | None = None,
     ) -> None:
         self._sessions = session_factory
+        self._guests = guests
         self._yt = youtube
         self._rss = rss
         self._settings = settings
@@ -213,6 +217,13 @@ class SyncService:
     def check_new_uploads(self, trigger: str) -> RssSyncResult:
         """Look for new uploads of every synced channel through the free RSS feeds."""
         return self._job(KIND_RSS, trigger, self._new_uploads)
+
+    def discover_guests(self, trigger: str) -> GuestSyncResult:
+        """Refresh guest-channel signals and the videos of qualified guests."""
+        guests = self._guests
+        if guests is None:
+            return GuestSyncResult()
+        return self._job(KIND_GUESTS, trigger, lambda: guests.discover(self._yt))
 
     @property
     def is_running(self) -> bool:
@@ -423,11 +434,19 @@ class SyncService:
     def rss_due(self) -> bool:
         return self._due(KIND_RSS, timedelta(minutes=self._settings.rss_interval_minutes))
 
+    def guests_due(self) -> bool:
+        if self._guests is None or self._guests.settings.share <= 0:
+            return False
+        if self.pending_catalog_count() > 0:
+            return False  # mentions come from the catalogs: wait until they are complete
+        return self._due(KIND_GUESTS, timedelta(hours=self._guests.settings.interval_hours))
+
     def run_scheduled(self) -> None:
         jobs: list[tuple[Callable[[], bool], Callable[[str], object]]] = [
             (self.subscriptions_due, self.sync_subscriptions),
             (self.catalogs_due, self.sync_catalogs),
             (self.rss_due, self.check_new_uploads),
+            (self.guests_due, self.discover_guests),
         ]
         for due, job in jobs:
             if not due():

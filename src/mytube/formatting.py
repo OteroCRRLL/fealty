@@ -46,3 +46,11 @@ def format_views(count: int | None) -> str:
             value = f"{count / size:.1f}".rstrip("0").rstrip(".")
             return f"{value}{suffix} views"
     return f"{count} view{'s' if count != 1 else ''}"
+
+
+def format_names(names: list[str] | tuple[str, ...], shown: int = 2) -> str:
+    """ "A", "A and B", "A, B and 3 more"."""
+    names = list(names)
+    if len(names) <= shown:
+        return " and ".join(names)
+    return f"{', '.join(names[:shown])} and {len(names) - shown} more"

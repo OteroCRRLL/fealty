@@ -96,6 +96,29 @@ class FeedSettings(BaseModel):
     explore_share: float = Field(default=0.15, ge=0, le=1)
 
 
+class GuestSettings(BaseModel):
+    # Share of feed cards given to guest channels (0 turns guests off).
+    share: float = Field(default=0.1, ge=0, le=0.5)
+    # A guest needs this many independent recommendations (distinct creators).
+    min_signals: int = Field(default=2, ge=1)
+    # Guests never take the first cards of a feed.
+    min_position: int = Field(default=4, ge=0)
+    # Days between re-reading featured channels and refreshing a guest's videos.
+    refresh_days: int = Field(default=7, ge=1)
+    # Run discovery this often (hours).
+    interval_hours: int = Field(default=24, ge=1)
+    # A guest's video is chosen among its most viewed of the last N days...
+    recent_days: int = Field(default=365, ge=1)
+    # ...at random among the top N.
+    top_videos: int = Field(default=3, ge=1)
+    # Recent uploads downloaded per guest channel.
+    videos_per_guest: int = Field(default=50, ge=1, le=50)
+    # Each N feeds a guest is shown without being opened halve its weight.
+    skip_half_life: float = Field(default=5, gt=0)
+    # Max @handle lookups (1 unit each) per discovery run.
+    max_handle_lookups: int = Field(default=200, ge=0)
+
+
 class PlayerSettings(BaseModel):
     # A video counts as watched once this share of it has been played.
     watched_threshold: float = Field(default=0.7, gt=0, le=1)
@@ -124,6 +147,7 @@ class Settings(BaseSettings):
     sync: SyncSettings = SyncSettings()
     feed: FeedSettings = FeedSettings()
     player: PlayerSettings = PlayerSettings()
+    guests: GuestSettings = GuestSettings()
 
     @property
     def oauth_redirect_uri(self) -> str:

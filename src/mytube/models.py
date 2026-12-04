@@ -28,6 +28,10 @@ class Channel(Base):
     catalog_synced_at: Mapped[datetime | None]
     # Last check for new uploads through the free RSS feed.
     rss_checked_at: Mapped[datetime | None]
+    # Last read of the channels it features on its page (guest discovery).
+    featured_checked_at: Mapped[datetime | None]
+    # Last download of a guest channel's recent videos (not its full catalog).
+    guest_videos_at: Mapped[datetime | None]
 
 
 class Video(Base):
@@ -165,3 +169,42 @@ class VideoState(Base):
     # Playback position in the in-app player, for "Continue watching".
     position_seconds: Mapped[int | None]
     progress_updated_at: Mapped[datetime | None]
+
+
+class ChannelLink(Base):
+    """A subscribed channel pointing at another channel: featured on its page or mentioned
+    (link or @handle) in a video description. The raw signals behind guest discovery."""
+
+    __tablename__ = "channel_link"
+
+    source_channel_id: Mapped[str] = mapped_column(
+        ForeignKey("channel.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Not a foreign key: the target is usually a channel we know nothing else about.
+    target_channel_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)  # "featured" | "mention"
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class HandleLookup(Base):
+    """@handle -> channel id, so each handle is paid for (1 API unit) only once."""
+
+    __tablename__ = "handle_lookup"
+
+    handle: Mapped[str] = mapped_column(String(64), primary_key=True)
+    channel_id: Mapped[str | None] = mapped_column(String(64))  # None = no such channel
+    looked_up_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class GuestPref(Base):
+    """A user's history with a guest channel."""
+
+    __tablename__ = "guest_pref"
+
+    user_id: Mapped[int] = mapped_column(primary_key=True)
+    channel_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # "Not interested": never suggest this channel again.
+    dismissed_at: Mapped[datetime | None]
+    # Feeds it was shown in since it was last opened (lowers its weight).
+    shown_count: Mapped[int] = mapped_column(default=0)
+    last_shown_at: Mapped[datetime | None]

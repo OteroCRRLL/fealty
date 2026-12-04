@@ -12,6 +12,7 @@ import random
 import re
 import secrets
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -21,7 +22,16 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from mytube.clock import Clock, utcnow
 from mytube.config import FeedSettings
-from mytube.feed import SLOT_FRESH, FeedPick, build_feed, pick_replacement, rank_catalog
+from mytube.feed import (
+    SLOT_FRESH,
+    SLOT_GUEST,
+    FeedPick,
+    build_feed,
+    pick_replacement,
+    place_guests,
+    rank_catalog,
+)
+from mytube.guests import GuestService
 from mytube.models import DEFAULT_USER_ID, Channel, ChannelPref, Impression, Subscription, Video
 
 log = logging.getLogger(__name__)
@@ -52,6 +62,8 @@ class FeedCard:
     slot: str
     boosted: bool
     position: int
+    # Guest cards: the creators you follow who recommend this channel.
+    recommended_by: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -78,7 +90,9 @@ class FeedService:
         rng: random.Random | None = None,
         user_id: int = DEFAULT_USER_ID,
         hidden: Callable[[], set[str]] | None = None,
+        guests: GuestService | None = None,
     ) -> None:
+        self._guests = guests
         self._sessions = session_factory
         # Videos never to show (watched or vetoed), provided by the library.
         self._hidden = hidden or set
@@ -113,18 +127,25 @@ class FeedService:
         boosted = self.boosted_channels()
         with self._sessions() as s:
             catalog = rank_catalog(self._catalog_rows(s))
-            shown, fresh_done = self._session_shown(s, session_id)
+            shown, fresh_done, guests_done = self._session_shown(s, session_id)
         hidden = self._hidden()
 
-        picks = build_feed(
-            catalog, shown | hidden, boosted, now, self._settings, self._rng, fresh_done
-        )
+        # Guests first: the slots they can't fill (too few guests) go to regular videos.
+        guest_picks: list[FeedPick] = []
+        if self._guests is not None:
+            slots = round(self._settings.size * self._guests.settings.share)
+            guest_picks = self._guests.pick(shown | hidden, slots, self._rng, now, guests_done)
+        cfg = self._settings.model_copy(update={"size": self._settings.size - len(guest_picks)})
+        picks = build_feed(catalog, shown | hidden, boosted, now, cfg, self._rng, fresh_done)
         released = False
-        if len(picks) < self._settings.size and shown:
+        if len(picks) < cfg.size and shown:
             # The session has seen (almost) everything: start over instead of a short feed.
             released = True
             self._forget_session(session_id)
-            picks = build_feed(catalog, hidden, boosted, now, self._settings, self._rng)
+            picks = build_feed(catalog, hidden, boosted, now, cfg, self._rng)
+        if self._guests is not None and guest_picks:
+            picks = place_guests(picks, guest_picks, self._guests.settings.min_position, self._rng)
+            self._guests.record_shown(p.channel_id for p in picks if p.slot == SLOT_GUEST)
 
         feed_id = secrets.token_hex(8)
         with self._sessions.begin() as s:
@@ -138,6 +159,7 @@ class FeedService:
                 "feed_id": feed_id,
                 "videos": len(result.cards),
                 "fresh": sum(c.slot == SLOT_FRESH for c in result.cards),
+                "guests": sum(c.slot == SLOT_GUEST for c in result.cards),
                 "channels": len({c.channel_id for c in result.cards}),
                 "candidates": sum(len(v) for v in catalog.values()),
                 "session_shown": len(shown),
@@ -163,6 +185,7 @@ class FeedService:
         if not FEED_ID_RE.match(feed_id):
             raise FeedNotFoundError(feed_id)
         now = self._clock()
+        opened_guest: str | None = None
         with self._sessions.begin() as s:
             impression = s.scalars(
                 select(Impression).where(
@@ -177,6 +200,8 @@ class FeedService:
                 return None
             if opened:
                 impression.opened_at = now
+                if impression.slot == SLOT_GUEST:
+                    opened_guest = s.scalar(select(Video.channel_id).where(Video.id == video_id))
             impression.replaced_at = now
             position = impression.position
             channels_in_feed = set(
@@ -191,13 +216,16 @@ class FeedService:
                 )
             )
             catalog = rank_catalog(self._catalog_rows(s))
-            shown, _ = self._session_shown(s, session_id)
+            shown, _, _ = self._session_shown(s, session_id)
             pick = pick_replacement(
                 catalog, shown | self._hidden(), channels_in_feed, self._settings, self._rng
             )
-            if pick is None:
-                return None
-            s.add(self._impression(session_id, feed_id, pick, position, now))
+            if pick is not None:
+                s.add(self._impression(session_id, feed_id, pick, position, now))
+        if opened_guest and self._guests is not None:
+            self._guests.record_opened(opened_guest)  # a guest you open is not "skipped"
+        if pick is None:
+            return None
         log.info(
             "video replaced in feed",
             extra={
@@ -262,10 +290,14 @@ class FeedService:
             )
         ]
 
-    def _session_shown(self, s: Session, session_id: str) -> tuple[set[str], set[str]]:
-        """(videos shown in this session, channels that already had a fresh slot in it)."""
+    def _session_shown(
+        self, s: Session, session_id: str
+    ) -> tuple[set[str], set[str], Counter[str]]:
+        """(videos shown in this session, channels that already had a fresh slot in it,
+        how many feeds of it showed each guest channel)."""
         shown: set[str] = set()
         fresh_done: set[str] = set()
+        guests_done: Counter[str] = Counter()
         for video_id, channel_id, slot in s.execute(
             select(Impression.video_id, Video.channel_id, Impression.slot)
             .join(Video, Video.id == Impression.video_id)
@@ -274,7 +306,9 @@ class FeedService:
             shown.add(video_id)
             if slot == SLOT_FRESH:
                 fresh_done.add(channel_id)
-        return shown, fresh_done
+            elif slot == SLOT_GUEST:
+                guests_done[channel_id] += 1
+        return shown, fresh_done, guests_done
 
     def _feed_ids(self, session_id: str) -> list[str]:
         """This session's feeds, oldest first."""
@@ -325,6 +359,10 @@ class FeedService:
                     .where(Video.id.in_(ids))
                 )
             }
+        guest_channels = {
+            details[v][0].channel_id for v, slot, _ in rows if slot == SLOT_GUEST and v in details
+        }
+        recommended = self._guests.recommenders(guest_channels) if self._guests else {}
         cards = []
         for video_id, slot, position in rows:
             if video_id not in details:
@@ -343,6 +381,9 @@ class FeedService:
                     slot=slot,
                     boosted=video.channel_id in boosted,
                     position=position,
+                    recommended_by=tuple(recommended.get(video.channel_id, ()))
+                    if slot == SLOT_GUEST
+                    else (),
                 )
             )
         return cards

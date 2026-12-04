@@ -38,6 +38,18 @@ progress_interval_seconds = 5  # Save the position every 5 seconds.
 resume_min_seconds = 10        # Shorter than this was just a peek: don't offer to resume.
 shelf_size = 8                 # Videos in "Continue watching" / "Watch later" on the feed page.
 
+[guests]
+share = 0.1               # 1 in 10 feed cards is a guest channel (0 = no guests).
+min_signals = 2           # Recommended by at least 2 different creators you follow.
+min_position = 4          # Never among the first 4 cards.
+refresh_days = 7          # Re-read featured channels / guest videos weekly.
+interval_hours = 24       # Run guest discovery once a day (only stale parts cost quota).
+recent_days = 365         # A guest's video: among its most viewed of the last year...
+top_videos = 3            # ...picked at random among its top 3.
+videos_per_guest = 50     # Recent uploads downloaded per guest channel.
+skip_half_life = 5        # Every 5 feeds shown without opening it, a guest weighs half.
+max_handle_lookups = 200  # Max @handle lookups (1 unit each) per run.
+
 [logging]
 dir = "logs"
 file_name = "mytube.log"

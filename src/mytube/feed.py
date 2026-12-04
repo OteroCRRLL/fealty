@@ -16,6 +16,7 @@ from mytube.config import FeedSettings
 
 SLOT_FRESH = "fresh"
 SLOT_REGULAR = "regular"
+SLOT_GUEST = "guest"
 
 
 @dataclass(frozen=True)
@@ -163,3 +164,28 @@ def pick_replacement(
     channel_id = rng.choice(options)
     video = pick_in_channel(remaining[channel_id], cfg, rng)
     return FeedPick(video.video_id, channel_id, SLOT_REGULAR)
+
+
+def place_guests(
+    picks: list[FeedPick], guests: list[FeedPick], min_position: int, rng: random.Random
+) -> list[FeedPick]:
+    """Insert guest picks at random positions: never before ``min_position``, never two in a
+    row. Guests that don't fit under those rules are dropped."""
+    k = len(guests)
+
+    def free_positions(k: int) -> int:
+        total = len(picks) + k
+        return total - min(min_position, total)
+
+    # k guests need 2k - 1 positions so that none are adjacent.
+    while k > 0 and free_positions(k) < 2 * k - 1:
+        k -= 1
+    if k == 0:
+        return list(picks)
+    total = len(picks) + k
+    start = min(min_position, total)
+    # Classic trick: choose k of (n - k + 1) slots, then spread them by their index.
+    chosen = sorted(rng.sample(range(free_positions(k) - k + 1), k))
+    positions = {start + c + i: guests[i] for i, c in enumerate(chosen)}
+    regular = iter(picks)
+    return [positions[i] if i in positions else next(regular) for i in range(total)]
