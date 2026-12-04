@@ -49,6 +49,20 @@ MYTUBE_GOOGLE__CLIENT_SECRET=<the Client secret>
 3. Warning "Google hasn't verified this app" → **Advanced** → **Go to MyTube (unsafe)**. It is your own app.
 4. Allow "View your YouTube account". You come back to MyTube, and your channels appear after a few seconds (reload the page).
 
+## 7. API key for comments (optional)
+
+The login above can only read with "View your YouTube account", and Google doesn't let that permission read comments (it would take one that can also edit and delete). Comments are public, so MyTube reads them with a simple API key instead. The key gives no access to your account.
+
+1. Google Cloud console, same project → **APIs & Services** → **Credentials** → **Create credentials** → **API key**.
+2. Click the new key → **API restrictions** → **Restrict key** → tick only **YouTube Data API v3** → **Save**. (So the key can't be used for anything else.)
+3. Add it to `.env` and restart MyTube:
+
+```
+MYTUBE_GOOGLE__API_KEY=<the key>
+```
+
+It uses the same free quota as the rest: about 1 unit per 20 comments. No billing account is needed.
+
 ## Troubleshooting
 
 - `redirect_uri_mismatch`: the URI in step 4.3 must be exactly `http://127.0.0.1:8000/auth/callback`, and you must open the app at `127.0.0.1`, not `localhost`.

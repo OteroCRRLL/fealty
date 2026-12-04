@@ -180,3 +180,12 @@ Filters are per browser tab, kept in sessionStorage and sent with every feed req
   It folds to an icon strip; the choice is kept in `localStorage`. Its data comes from `sidebar()` in `web/app.py`, a template global.
 - **Channel filter:** clicking a channel in the sidebar shows only that channel's videos, as a third session filter (`SessionFilters.channel`, `channel=` on `/feed/*`). Like the other filters, switching it on or off releases the feed on screen (`release=`), so no video is used up; only a manual Refresh uses them up. Clicked from another page, the link is `/?channel=<id>`: the feed page first shows the feed on screen, then switches, so that feed is released too.
 - **Google login days:** while the OAuth app is in Testing mode Google ends the login 7 days after it was given (`[google] testing_token_days`; 0 when the app is published).
+
+
+## Likes and comments (read-only)
+
+- **Likes and comment count:** stored on `video` (migration 0009). They come free with the catalog download (same `videos.list` call). Opening a video also fetches its current numbers (`/watch/{id}/stats`, 1 unit), so old videos get them when watched. Dislikes are not available from YouTube since 2021.
+- **Comments:**
+  - fetched when a video page opens (`/watch/{id}/comments`, `/watch/{id}/replies`; 1 unit per page of `[comments] page_size`) and never stored, so they are always current and YouTube's 30-day rule on stored data doesn't apply;
+  - read-only: writing comments or liking would need a write permission.
+- **Why an API key:** the login's `youtube.readonly` permission can't read comments; Google asks for `youtube.force-ssl`, which can also edit and delete. Comments are public data, so they are read with an optional API key (`MYTUBE_GOOGLE__API_KEY`, restricted to the YouTube Data API). It is sent in the `X-Goog-Api-Key` header, never in the URL, so it can't end up in a log. Without a key the page says how to add one (`docs/setup-google.md`, step 7).
