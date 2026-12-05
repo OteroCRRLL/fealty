@@ -20,7 +20,7 @@ from fealty.logging_setup import setup_logging
 from fealty.models import Subscription
 from fealty.web.app import create_app
 from tests import fakes
-from tests.conftest import FakeClock
+from tests.conftest import LOCAL, FakeClock
 
 HEAD_REVISION = db.head_revision()
 
@@ -29,7 +29,7 @@ HEAD_REVISION = db.head_revision()
 
 
 def test_health_reports_db_ok_and_head_revision(settings: Settings) -> None:
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), base_url=LOCAL) as client:
         body = client.get("/health").json()
     assert body["db_ok"] is True
     assert body["db_revision"] == HEAD_REVISION
@@ -38,7 +38,7 @@ def test_health_reports_db_ok_and_head_revision(settings: Settings) -> None:
 
 
 def test_index_explains_missing_google_setup(settings: Settings) -> None:
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), base_url=LOCAL) as client:
         resp = client.get("/status")
     assert resp.status_code == 200
     assert "Google is not configured yet" in resp.text
@@ -47,7 +47,7 @@ def test_index_explains_missing_google_setup(settings: Settings) -> None:
 
 def test_startup_is_idempotent(settings: Settings) -> None:
     for _ in range(2):
-        with TestClient(create_app(settings)) as client:
+        with TestClient(create_app(settings), base_url=LOCAL) as client:
             assert client.get("/health").json()["db_ok"] is True
     assert db.current_revision(db.make_engine(settings.database.path)) == HEAD_REVISION
 
@@ -58,13 +58,13 @@ def test_invalid_token_key_is_reported(settings: Settings) -> None:
         client_secret=SecretStr("secret"),
         token_key=SecretStr("not-a-fernet-key"),
     )
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), base_url=LOCAL) as client:
         assert client.get("/health").json()["google"] == "bad_key"
         assert "not a valid key" in client.get("/status").text
 
 
 def test_unknown_notice_is_ignored(settings: Settings) -> None:
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), base_url=LOCAL) as client:
         resp = client.get("/status?notice=<script>alert(1)</script>")
     assert "<script>alert(1)" not in resp.text
 
@@ -72,7 +72,7 @@ def test_unknown_notice_is_ignored(settings: Settings) -> None:
 @pytest.mark.usefixtures("_restore_root_logger")
 def test_requests_are_logged_without_query_string(settings: Settings) -> None:
     setup_logging(settings.logging)
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), base_url=LOCAL) as client:
         client.get("/health?code=secret-oauth-code")
     for handler in logging.getLogger().handlers:
         handler.flush()
@@ -100,7 +100,7 @@ def client(
         return_value=httpx.Response(200, json={"items": []})
     )
     app = create_app(google_settings, http=http, clock=clock, start_scheduler=False)
-    with TestClient(app, follow_redirects=False) as c:
+    with TestClient(app, base_url=LOCAL, follow_redirects=False) as c:
         yield c
 
 
@@ -523,7 +523,7 @@ def test_watch_comments_with_api_key(
         return_value=httpx.Response(200, json={"items": []})
     )
     app = create_app(google_settings, http=http, clock=clock, start_scheduler=False)
-    with TestClient(app, follow_redirects=False) as client:
+    with TestClient(app, base_url=LOCAL, follow_redirects=False) as client:
         _connect_with_videos(client, router)
         threads = router.get(fakes.COMMENT_THREADS_URL)
         threads.mock(

@@ -170,6 +170,19 @@ class PlayerSettings(BaseModel):
     shelf_size: int = Field(default=8, ge=1, le=50)
 
 
+class RemoteSettings(BaseModel):
+    """Opening Fealty from the phone through Tailscale (see remote.py)."""
+
+    # scrypt hash of the PIN, written by the Settings page to .env. None = remote access off.
+    pin_hash: SecretStr | None = None
+    pin_min_length: int = Field(default=6, ge=4, le=64)
+    # A signed-in phone stays signed in this long.
+    session_days: int = Field(default=90, ge=1, le=365)
+    # This many wrong PINs within lockout_minutes lock remote sign-in for lockout_minutes.
+    max_attempts: int = Field(default=5, ge=1)
+    lockout_minutes: int = Field(default=15, ge=1)
+
+
 class UpdateSettings(BaseModel):
     """Update notices (see updates.py). Only published GitHub releases count."""
 
@@ -211,6 +224,7 @@ class Settings(BaseSettings):
     comments: CommentSettings = CommentSettings()
     about: AboutSettings = AboutSettings()
     updates: UpdateSettings = UpdateSettings()
+    remote: RemoteSettings = RemoteSettings()
 
     @property
     def oauth_redirect_uri(self) -> str:

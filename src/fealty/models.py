@@ -223,3 +223,14 @@ class GuestPref(Base):
     # Feeds it was shown in since it was last opened (lowers its weight).
     shown_count: Mapped[int] = mapped_column(default=0)
     last_shown_at: Mapped[datetime | None]
+
+
+class RemoteSession(Base):
+    """A device signed in with the PIN (the phone). Only a hash of its cookie is stored."""
+
+    __tablename__ = "remote_session"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    label: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(default=utcnow)

@@ -15,6 +15,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from fealty import db
 from fealty.config import Settings, load_settings
 
+# The PC's own address: tests act as the browser on the PC (other hosts count as remote).
+LOCAL = "http://127.0.0.1:8000"
+
 
 @pytest.fixture(autouse=True)
 def _isolate_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

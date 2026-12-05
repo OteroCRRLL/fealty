@@ -32,6 +32,8 @@ from fealty.web.app import create_app
 from tests.conftest import FakeClock
 
 LOCAL = "http://127.0.0.1:8000"
+# Another host name counts as a remote device: refused (401 without the PIN, 403 with it).
+REFUSED = (401, 403)
 REPO = "OteroCRRLL/fealty"
 LATEST_URL = RELEASES_API.format(repo=REPO)
 NEW_TAG = "v99.0.0"
@@ -239,7 +241,7 @@ def test_update_button_needs_the_token_and_local_address(
     assert client.post("/updates/check", data={"token": "wrong"}).status_code == 403
     token = _token(client.get("/status").text)
     evil = TestClient(client.app, base_url="http://evil.example:8000")
-    assert evil.post("/updates/install", data={"token": token}).status_code == 403
+    assert evil.post("/updates/install", data={"token": token}).status_code in REFUSED
     assert recorder.launched == []
     assert recorder.exits == 0
 

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlencode
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, Form, Request, Response
@@ -54,6 +55,16 @@ from fealty.guests import GuestService
 from fealty.library import LibraryService, UnknownVideoError
 from fealty.models import DEFAULT_USER_ID, Channel, OAuthToken, Subscription, Video
 from fealty.quota import QuotaBudgetExceededError, QuotaTracker
+from fealty.remote import (
+    COOKIE_NAME,
+    Lockout,
+    RemoteSessions,
+    device_label,
+    hash_pin,
+    is_local,
+    pin_problem,
+    verify_pin,
+)
 from fealty.retention import forget_account_data, purge_expired
 from fealty.setup import (
     API_LIBRARY_URL,
@@ -62,6 +73,7 @@ from fealty.setup import (
     ENV_API_KEY,
     ENV_CLIENT_ID,
     ENV_CLIENT_SECRET,
+    ENV_REMOTE_PIN_HASH,
     ENV_TESTING_TOKEN_DAYS,
     ENV_TOKEN_KEY,
     KeyCheck,
@@ -120,6 +132,9 @@ NOTICES: dict[str, tuple[str, str]] = {
     "rss_started": ("ok", "Checking for new uploads. Reload the page in a moment."),
     "refresh_started": ("ok", "Refreshing the oldest video details. Reload the page in a moment."),
     "update_checked": ("ok", "Checked for updates."),
+    "pin_saved": ("ok", "PIN saved. Any device signed in before has to enter it again."),
+    "pin_removed": ("ok", "PIN removed: Fealty can only be opened on this PC now."),
+    "devices_signed_out": ("ok", "All other devices are signed out."),
     "update_none": ("warn", "There is no newer release to install."),
     "update_unsupported": ("warn", "This copy can't update itself: see the Version section."),
     "guests_started": ("ok", "Looking for guest channels. Reload the page in a minute."),
@@ -358,6 +373,48 @@ def create_app(
     app.state.engine = engine
     app.state.google = google
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    # --- Local (this PC) or remote (the phone, through Tailscale) ---------------------------
+    # Forms that change the setup carry this per-run token (see the Setup page section).
+    setup_token = secrets.token_urlsafe(32)
+    local_hosts = {
+        f"{host}:{settings.server.port}"
+        for host in ("127.0.0.1", "localhost", settings.server.host)
+    }
+    remote_sessions = RemoteSessions(sessions, settings.remote, clock)
+    lockout = Lockout(settings.remote, clock)
+    # Reachable from the phone before the PIN (the sign-in page and what it needs to look right).
+    remote_open = ("/pin", "/static/", "/manifest.webmanifest")
+    # Only from the PC, even with the PIN: setup, updates, Google's login (it can only return to
+    # 127.0.0.1 anyway) and phone access itself.
+    pc_only = ("/setup", "/updates/", "/auth/", "/remote/")
+
+    def request_is_local(request: Request) -> bool:
+        return is_local(request.headers.get("host", ""), request.headers, local_hosts)
+
+    def remote_pin_hash() -> str | None:
+        stored = settings.remote.pin_hash
+        value = stored.get_secret_value() if stored else ""
+        return value or None
+
+    @app.middleware("http")
+    async def remote_gate(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        local = request_is_local(request)
+        request.state.remote = not local
+        path = request.url.path
+        if local or path.startswith(remote_open):
+            return await call_next(request)
+        signed_in = await asyncio.to_thread(remote_sessions.valid, request.cookies.get(COOKIE_NAME))
+        if not signed_in:
+            if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
+                target = path + (f"?{request.url.query}" if request.url.query else "")
+                return RedirectResponse(f"/pin?{urlencode({'next': target})}", status_code=303)
+            return JSONResponse({"detail": "Sign in with the PIN first."}, status_code=401)
+        if path.startswith(pc_only):
+            return templates.TemplateResponse(request, "pc_only.html", {}, status_code=403)
+        return await call_next(request)
 
     @app.middleware("http")
     async def log_requests(
@@ -697,9 +754,20 @@ def create_app(
     # --- settings page ---------------------------------------------------------------------
 
     def settings_page(
-        request: Request, notice: str | None, errors: dict[str, str] | None = None
+        request: Request,
+        notice: str | None,
+        errors: dict[str, str] | None = None,
+        pin_error: str | None = None,
     ) -> HTMLResponse:
         context = {
+            "phone": {
+                "local": request_is_local(request),
+                "pin_set": remote_pin_hash() is not None,
+                "devices": remote_sessions.list(),
+                "min_length": settings.remote.pin_min_length,
+                "error": pin_error,
+                "token": setup_token,
+            },
             "rows": overrides.form_values(settings),
             "defaults": dict(
                 (f"{f.section}.{f.key}", value) for f, value in overrides.form_values(defaults)
@@ -707,7 +775,7 @@ def create_app(
             "notice": NOTICES.get(notice or ""),
             "errors": errors or {},
         }
-        status_code = 400 if errors else 200
+        status_code = 400 if errors or pin_error else 200
         return templates.TemplateResponse(
             request, "settings.html", context, status_code=status_code
         )
@@ -856,14 +924,8 @@ def create_app(
     # Writes Google values to .env. Two guards against other websites driving it from the
     # browser: the Host must be this computer's own address (no DNS tricks), and every form
     # carries a random token that only pages served by this app know.
-    setup_token = secrets.token_urlsafe(32)
-    local_hosts = {
-        f"{host}:{settings.server.port}"
-        for host in ("127.0.0.1", "localhost", settings.server.host)
-    }
-
     def setup_allowed(request: Request, token: str | None = None) -> bool:
-        if request.headers.get("host", "") not in local_hosts:
+        if not request_is_local(request):
             return False
         return token is None or secrets.compare_digest(token, setup_token)
 
@@ -986,6 +1048,100 @@ def create_app(
         update_env_file(settings.env_path, {ENV_TESTING_TOKEN_DAYS: "0"})
         settings.google.testing_token_days = 0
         return RedirectResponse("/setup?notice=published_saved#publish", status_code=303)
+
+    # --- Phone access (PIN) -------------------------------------------------------------------
+
+    def safe_next(target: str) -> str:
+        # Only paths of this app: never send the user to another site after signing in.
+        return target if target.startswith("/") and not target.startswith("//") else "/"
+
+    def pin_page(
+        request: Request, next_path: str, error: str | None = None, status_code: int = 200
+    ) -> Response:
+        locked = lockout.locked_until()
+        context = {
+            "next": safe_next(next_path),
+            "error": error,
+            "no_pin": remote_pin_hash() is None,
+            "locked_until": locked,
+        }
+        return templates.TemplateResponse(request, "pin.html", context, status_code=status_code)
+
+    @app.get("/pin", response_model=None)
+    def pin_get(request: Request, next: str = "/") -> Response:
+        if request_is_local(request):
+            return RedirectResponse(safe_next(next), status_code=303)
+        return pin_page(request, next)
+
+    @app.post("/pin", response_model=None)
+    def pin_post(
+        request: Request, pin: Annotated[str, Form()] = "", next: Annotated[str, Form()] = "/"
+    ) -> Response:
+        stored = remote_pin_hash()
+        if stored is None or lockout.locked_until() is not None:
+            return pin_page(request, next, status_code=403)
+        if not verify_pin(pin, stored):
+            lockout.failed()
+            return pin_page(request, next, "Wrong PIN.", status_code=401)
+        lockout.succeeded()
+        token = remote_sessions.create(device_label(request.headers.get("user-agent", "")))
+        response = RedirectResponse(safe_next(next), status_code=303)
+        response.set_cookie(
+            COOKIE_NAME,
+            token,
+            max_age=settings.remote.session_days * 86400,
+            httponly=True,
+            secure=request.headers.get("x-forwarded-proto") == "https"
+            or request.url.scheme == "https",
+            samesite="lax",
+            path="/",
+        )
+        return response
+
+    @app.post("/pin/signout")
+    def pin_signout(request: Request) -> RedirectResponse:
+        remote_sessions.end(request.cookies.get(COOKIE_NAME))
+        response = RedirectResponse("/pin", status_code=303)
+        response.delete_cookie(COOKIE_NAME, path="/")
+        return response
+
+    @app.post("/remote/pin", response_model=None)
+    def remote_set_pin(
+        request: Request,
+        token: Annotated[str, Form()] = "",
+        pin: Annotated[str, Form()] = "",
+        pin_again: Annotated[str, Form()] = "",
+    ) -> Response:
+        if not setup_allowed(request, token):
+            return forbidden
+        problem = pin_problem(pin, settings.remote.pin_min_length)
+        if problem is None and pin != pin_again:
+            problem = "The two PINs are different."
+        if problem:
+            return settings_page(request, None, pin_error=problem)
+        hashed = hash_pin(pin)
+        update_env_file(settings.env_path, {ENV_REMOTE_PIN_HASH: hashed})
+        settings.remote.pin_hash = SecretStr(hashed)
+        remote_sessions.end_all()  # a new PIN: devices signed in with the old one must re-enter
+        log.info("remote access PIN set")
+        return RedirectResponse("/settings?notice=pin_saved#phone", status_code=303)
+
+    @app.post("/remote/pin/remove", response_model=None)
+    def remote_remove_pin(request: Request, token: Annotated[str, Form()] = "") -> Response:
+        if not setup_allowed(request, token):
+            return forbidden
+        update_env_file(settings.env_path, {ENV_REMOTE_PIN_HASH: None})
+        settings.remote.pin_hash = None
+        remote_sessions.end_all()
+        log.info("remote access PIN removed")
+        return RedirectResponse("/settings?notice=pin_removed#phone", status_code=303)
+
+    @app.post("/remote/signout-all", response_model=None)
+    def remote_signout_all(request: Request, token: Annotated[str, Form()] = "") -> Response:
+        if not setup_allowed(request, token):
+            return forbidden
+        remote_sessions.end_all()
+        return RedirectResponse("/settings?notice=devices_signed_out#phone", status_code=303)
 
     # --- Updates ---------------------------------------------------------------------------
     # Same guards as the Setup page: only from Fealty's own address, with the page's token.

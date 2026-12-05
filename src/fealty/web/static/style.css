@@ -443,3 +443,17 @@ table.channels form { display: inline; }
 .side-alert.side-update:hover { border-color: var(--lime); }
 .side-alert.side-update .alert-dot { background: var(--lime); }
 form.inline { display: inline-block; margin: .2rem .4rem .2rem 0; }
+
+/* PIN page (phone sign-in) and the Phone access section of Settings */
+.page-pin { min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem; }
+.pin-box { width: min(100%, 22rem); text-align: center; }
+.pin-box .logo { justify-content: center; margin-bottom: 1.5rem; }
+.pin-box h1 { font-size: 1.3rem; margin: 0 0 1rem; }
+.pin-form { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 1rem; }
+.pin-form input { font-size: 1.4rem; text-align: center; letter-spacing: .3em; padding: .6rem; }
+.pin-form button { justify-content: center; padding: .7rem; font-size: 1rem; }
+.small { font-size: .8rem; }
+.phone-access { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+.phone-access .pin-set { display: flex; flex-direction: column; gap: .6rem; max-width: 22rem; margin-bottom: 1rem; }
+.phone-access .pin-set label { display: flex; flex-direction: column; gap: .25rem; }
+.phone-access .devices { padding-left: 1.1rem; }

@@ -10,6 +10,7 @@ import logging
 import os
 import re
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,6 +27,7 @@ ENV_CLIENT_SECRET = "FEALTY_GOOGLE__CLIENT_SECRET"
 ENV_TOKEN_KEY = "FEALTY_GOOGLE__TOKEN_KEY"
 ENV_API_KEY = "FEALTY_GOOGLE__API_KEY"
 ENV_TESTING_TOKEN_DAYS = "FEALTY_GOOGLE__TESTING_TOKEN_DAYS"
+ENV_REMOTE_PIN_HASH = "FEALTY_REMOTE__PIN_HASH"
 
 ENV_HEADER = (
     "# Fealty's secrets. Written by the Setup page; never share this file or commit it.\n"
@@ -92,23 +94,29 @@ def new_token_key() -> str:
     return Fernet.generate_key().decode()
 
 
-def update_env_file(path: Path, values: dict[str, str]) -> None:
+def update_env_file(path: Path, values: Mapping[str, str | None]) -> None:
     """Set ``KEY=value`` lines in .env, keeping every other line (and comments) as they are.
+    A value of None removes the key.
 
     Written to a temporary file first and then swapped in, so a crash can't leave half a file.
     """
     for key, value in values.items():
-        if not _PLAIN_RE.match(value):
+        if value is not None and not _PLAIN_RE.match(value):
             raise ValueError(f"unsafe value for {key}")
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     if not lines:
         lines = ENV_HEADER.splitlines()
     pending = dict(values)
-    for i, line in enumerate(lines):
+    kept: list[str] = []
+    for line in lines:
         key = line.split("=", 1)[0].strip()
-        if "=" in line and not line.lstrip().startswith("#") and key in pending:
-            lines[i] = f"{key}={pending.pop(key)}"
-    lines += [f"{key}={value}" for key, value in pending.items()]
+        if "=" in line and not line.lstrip().startswith("#") and key in values:
+            value = pending.pop(key, None)
+            if value is not None:
+                kept.append(f"{key}={value}")
+            continue  # removed, or a repeated key already written
+        kept.append(line)
+    lines = kept + [f"{key}={value}" for key, value in pending.items() if value is not None]
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".env.", dir=path.parent)
     try:

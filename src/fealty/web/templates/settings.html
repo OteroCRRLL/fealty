@@ -37,5 +37,46 @@
       <button title="Forget the changes made here and use config.toml">Reset to defaults</button>
     </form>
     <p class="muted">Other options (sync intervals, quota budget…) live in <code>config.toml</code>.</p>
+
+    <section id="phone" class="phone-access">
+      <h2>Phone access</h2>
+      {% if phone.local %}
+        <p class="muted">Open Fealty from your phone through Tailscale: see the
+          <a href="https://github.com/OteroCRRLL/fealty/blob/main/docs/phone.md" target="_blank" rel="noopener">phone guide</a>.
+          Other devices must enter this PIN; this PC never asks for it.</p>
+        <p>{% if phone.pin_set %}<span class="ok">A PIN is set.</span>{% else %}No PIN yet: phone access is off.{% endif %}</p>
+        <form method="post" action="/remote/pin" class="pin-set">
+          <input type="hidden" name="token" value="{{ phone.token }}">
+          <label><span class="name">{{ "New PIN" if phone.pin_set else "PIN" }}</span>
+            <input name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="{{ phone.min_length }}" required></label>
+          <label><span class="name">Repeat it</span>
+            <input name="pin_again" type="password" inputmode="numeric" autocomplete="new-password" minlength="{{ phone.min_length }}" required></label>
+          {% if phone.error %}<p class="bad-text">{{ phone.error }}</p>{% endif %}
+          <p class="muted small">At least {{ phone.min_length }} characters. Saving a new PIN signs every device out.</p>
+          <button class="primary">{{ "Change PIN" if phone.pin_set else "Set PIN" }}</button>
+        </form>
+        {% if phone.devices %}
+          <h3>Signed-in devices</h3>
+          <ul class="devices">
+            {% for d in phone.devices %}
+              <li>{{ d.label }} <span class="muted">· signed in {{ d.created_at | ago }} · last used {{ d.last_seen_at | ago }}</span></li>
+            {% endfor %}
+          </ul>
+          <form method="post" action="/remote/signout-all" class="inline">
+            <input type="hidden" name="token" value="{{ phone.token }}">
+            <button>Sign out all devices</button>
+          </form>
+        {% endif %}
+        {% if phone.pin_set %}
+          <form method="post" action="/remote/pin/remove" class="inline">
+            <input type="hidden" name="token" value="{{ phone.token }}">
+            <button>Turn phone access off</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <p class="muted">You're on another device. The PIN and signed-in devices are managed on the PC.</p>
+        <form method="post" action="/pin/signout" class="inline"><button>Sign out of this device</button></form>
+      {% endif %}
+    </section>
   </main>
 {% endblock %}

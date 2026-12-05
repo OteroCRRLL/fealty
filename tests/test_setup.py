@@ -33,6 +33,8 @@ GOOD_CLIENT_ID = "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleuserc
 GOOD_API_KEY = "AIza" + "B" * 35
 # The app only accepts the Setup page from its own address.
 LOCAL = "http://127.0.0.1:8000"
+# Another host name counts as a remote device: refused (401 without the PIN, 403 with it).
+REFUSED = (401, 403)
 
 
 def _env(path: Path) -> dict[str, str]:
@@ -234,8 +236,8 @@ def test_setup_needs_the_token_and_the_local_address(
     # A page served under another host name (DNS rebinding): refused even with the token.
     token = _token(client.get("/setup").text)
     with TestClient(app, base_url="http://evil.example:8000") as other:
-        assert other.get("/setup").status_code == 403
-        assert other.post("/setup/google", data={**data, "token": token}).status_code == 403
+        assert other.get("/setup").status_code in REFUSED
+        assert other.post("/setup/google", data={**data, "token": token}).status_code in REFUSED
     assert not settings.env_path.exists()
 
 

@@ -68,6 +68,13 @@ long_min_minutes = 40   # Session filter "Long": over 40 minutes ("Medium" is in
 [comments]
 page_size = 20  # Comments per page on the video page; each page costs 1 API unit.
 
+[remote]
+# Opening Fealty from the phone (docs/phone.md). The PIN is set on the Settings page (saved in .env).
+pin_min_length = 6
+session_days = 90      # A signed-in phone stays signed in this long.
+max_attempts = 5       # Wrong PINs before remote sign-in is locked...
+lockout_minutes = 15   # ...for this long.
+
 [updates]
 check = true                # Look for a newer Fealty release (also on the Settings page).
 check_interval_hours = 24

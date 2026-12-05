@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <title>Enter PIN · Fealty</title>
+  <link rel="icon" href="/static/favicon.png">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="page-pin">
+  <main class="pin-box">
+    <div class="logo">{% include "logo.html" %}</div>
+    {% if no_pin %}
+      <h1>Phone access is off</h1>
+      <p class="muted">To open Fealty from this device, set a PIN on the PC first:
+        Settings → Phone access.</p>
+    {% elif locked_until %}
+      <h1>Too many wrong PINs</h1>
+      <p class="muted">Try again after {{ locked_until | localtime }}.</p>
+    {% else %}
+      <h1>Enter your PIN</h1>
+      <form method="post" action="/pin" class="pin-form">
+        <input type="hidden" name="next" value="{{ next }}">
+        <input name="pin" type="password" inputmode="numeric" autocomplete="current-password"
+               aria-label="PIN" autofocus required {% if error %}aria-invalid="true"{% endif %}>
+        {% if error %}<p class="bad-text">{{ error }}</p>{% endif %}
+        <button class="primary">Open Fealty</button>
+      </form>
+      <p class="muted small">This device stays signed in for a while. You can sign every device out from the PC.</p>
+    {% endif %}
+  </main>
+</body>
+</html>

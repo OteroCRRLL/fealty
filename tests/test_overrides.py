@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from fealty import overrides
 from fealty.config import Settings
 from fealty.web.app import create_app
+from tests.conftest import LOCAL
 
 
 def test_parse_form_handles_percentages_and_commas() -> None:
@@ -74,7 +75,7 @@ def test_reset_goes_back_to_config(settings: Settings) -> None:
 
 def test_settings_page_changes_the_feed(settings: Settings) -> None:
     app = create_app(settings, start_scheduler=False)
-    with TestClient(app, follow_redirects=False) as client:
+    with TestClient(app, base_url=LOCAL, follow_redirects=False) as client:
         page = client.get("/settings").text
         assert 'name="feed.size" value="24"' in page
         assert 'name="feed.fresh_share" value="30.0"' in page
