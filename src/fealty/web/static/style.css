@@ -466,3 +466,9 @@ form.inline { display: inline-block; margin: .2rem .4rem .2rem 0; }
 .badge.seen-badge { left: .45rem; top: .45rem; background: rgba(10, 10, 10, .85); color: var(--lime); }
 .pager { display: flex; justify-content: center; gap: .75rem; margin: 2rem 0 1rem; }
 .page-head .chip { display: inline-flex; }
+
+/* Library: import the YouTube history */
+.import-history { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+.import-history .steps { padding-left: 1.2rem; line-height: 1.6; max-width: 46rem; }
+.import-form { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1rem 0 .5rem; }
+.import-form input[type="file"] { max-width: 100%; }

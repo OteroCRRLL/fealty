@@ -136,3 +136,11 @@ subscriptions, like YouTube's old Subscriptions tab. `/newest` in the sidebar, p
 videos stay, dimmed with "✓ Seen". The shuffled feed stays the home page. No API quota: it reads the local
 catalog. Measured on the owner's data (51,871 videos): the query takes ~0.18 s; an index on `published_at`
 didn't help (SQLite still sorts), so none was added.
+
+## Import the YouTube history (built 2026-12-05, waiting for the owner's approval)
+
+Videos already watched on YouTube kept showing in the feed. Library → "Import your YouTube history": the Google
+Takeout export (zip, JSON or HTML) marks the videos of your channels as watched, keeping the dates when the file
+has them; videos you marked yourself are never changed, and "Undo import" removes only the imported marks. No API
+quota, the file is read on the PC and not kept. Videos of channels you subscribe to later are not marked: import
+again after the new channel's catalog is synced.

@@ -7,20 +7,26 @@ video the user is watching), used only to hide videos and to resume them.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from fealty.clock import Clock, utcnow
 from fealty.config import PlayerSettings
+from fealty.history_import import WatchedEntry
 from fealty.models import DEFAULT_USER_ID, Channel, Subscription, Video, VideoState
 
 log = logging.getLogger(__name__)
 
 SOURCE_PLAYER = "player"
 SOURCE_MANUAL = "manual"
+# Marked watched by importing the YouTube history (Google Takeout); can be undone as a whole.
+SOURCE_IMPORT = "import"
+# Ids per query when importing (SQLite limits the number of parameters).
+IMPORT_CHUNK = 500
 
 # Player error codes meaning the video no longer exists or is private.
 # https://developers.google.com/youtube/iframe_api_reference#onError
@@ -51,6 +57,13 @@ class LibraryItem:
         if not self.position_seconds or not self.duration_seconds:
             return 0.0
         return min(self.position_seconds / self.duration_seconds, 1.0)
+
+
+@dataclass(frozen=True)
+class ImportResult:
+    in_file: int  # different videos in the history
+    known: int  # of those, videos Fealty has (from your channels)
+    marked: int  # newly marked watched
 
 
 @dataclass(frozen=True)
@@ -238,6 +251,68 @@ class LibraryService:
             "video watched" if watched else "video unwatched",
             extra={"video_id": video_id, "source": source},
         )
+
+    def import_watched(self, entries: Sequence[WatchedEntry]) -> ImportResult:
+        """Mark the videos of an imported YouTube history as watched. Videos Fealty doesn't know
+        (other channels) are skipped; ones already watched keep their date."""
+        now = self._clock()
+        known = marked = 0
+        with self._sessions.begin() as s:
+            for start in range(0, len(entries), IMPORT_CHUNK):
+                chunk = {e.video_id: e.watched_at for e in entries[start : start + IMPORT_CHUNK]}
+                ids = set(s.scalars(select(Video.id).where(Video.id.in_(chunk))))
+                states = {
+                    st.video_id: st
+                    for st in s.scalars(
+                        select(VideoState).where(
+                            VideoState.user_id == self._user_id, VideoState.video_id.in_(ids)
+                        )
+                    )
+                }
+                known += len(ids)
+                for video_id in ids:
+                    st = states.get(video_id)
+                    if st is None:
+                        st = VideoState(user_id=self._user_id, video_id=video_id)
+                        s.add(st)
+                    if st.watched_at is None:
+                        st.watched_at = chunk[video_id] or now
+                        st.watched_source = SOURCE_IMPORT
+                        marked += 1
+        result = ImportResult(len(entries), known, marked)
+        log.info(
+            "history imported", extra={"in_file": len(entries), "known": known, "marked": marked}
+        )
+        return result
+
+    def imported_count(self) -> int:
+        with self._sessions() as s:
+            return int(
+                s.scalar(
+                    select(func.count()).where(
+                        VideoState.user_id == self._user_id,
+                        VideoState.watched_source == SOURCE_IMPORT,
+                    )
+                )
+                or 0
+            )
+
+    def undo_import(self) -> int:
+        """Unmark every video marked watched by an import (not the ones you marked yourself)."""
+        with self._sessions.begin() as s:
+            rows = list(
+                s.scalars(
+                    select(VideoState).where(
+                        VideoState.user_id == self._user_id,
+                        VideoState.watched_source == SOURCE_IMPORT,
+                    )
+                )
+            )
+            for st in rows:
+                st.watched_at = None
+                st.watched_source = None
+        log.info("history import undone", extra={"unmarked": len(rows)})
+        return len(rows)
 
     def set_vetoed(self, video_id: str, vetoed: bool) -> None:
         with self._sessions.begin() as s:

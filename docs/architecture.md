@@ -258,3 +258,14 @@ those headers. The `remote_gate` middleware:
 The PIN is a scrypt hash in `.env` (`FEALTY_REMOTE__PIN_HASH`); sessions are rows in `remote_session`
 keyed by the SHA-256 of a random cookie, valid `remote.session_days`. Wrong PINs are counted in memory
 (`Lockout`). Setting a new PIN or removing it signs every device out.
+
+## Importing the YouTube history (`history_import.py`)
+
+Library → "Import your YouTube history" takes the Google Takeout export: the `.zip` itself or the
+`.json`/`.html` inside it (Takeout's default is HTML; names are translated into the account's
+language, so inside a zip the history is the file with the most `youtube.com/watch?v=` links). JSON
+gives dates (`time`, UTC); HTML only ids. `LibraryService.import_watched` marks the videos Fealty
+knows as watched with `watched_source = "import"` (500 ids per query), never touching videos already
+watched; `undo_import` clears only those. PC-only (setup token), files over
+`history_import.max_file_mb` are refused, and the file is never written to disk. Measured on the
+owner's data: a 30,000-entry history (310 KB zip) imported in about 1 s.

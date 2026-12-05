@@ -172,6 +172,13 @@ class PlayerSettings(BaseModel):
     shelf_size: int = Field(default=8, ge=1, le=50)
 
 
+class HistoryImportSettings(BaseModel):
+    """Importing the YouTube watch history from Google Takeout (see history_import.py)."""
+
+    # Bigger files are refused: a Takeout with only "history" is a few MB; one with videos is GBs.
+    max_file_mb: int = Field(default=100, ge=1, le=2000)
+
+
 class RemoteSettings(BaseModel):
     """Opening Fealty from the phone through Tailscale (see remote.py)."""
 
@@ -227,6 +234,7 @@ class Settings(BaseSettings):
     about: AboutSettings = AboutSettings()
     updates: UpdateSettings = UpdateSettings()
     remote: RemoteSettings = RemoteSettings()
+    history_import: HistoryImportSettings = HistoryImportSettings()
 
     @property
     def oauth_redirect_uri(self) -> str:

@@ -43,5 +43,34 @@
 
     <h2>Hidden ({{ vetoed | length }})</h2>
     {{ video_list(vetoed, "Videos you hide never show in the feed.", "unveto", "Show again", "hidden") }}
+
+    <section id="import" class="import-history">
+      <h2>Import your YouTube history</h2>
+      {# Shown here: after an import the page opens at this section. #}
+      {% if notice %}<p class="notice {{ notice[0] }}">{{ notice[1] }}{% if imported %} {{ imported }}{% endif %}</p>{% endif %}
+      {% if history.local %}
+        <p class="muted">Already watched a lot on YouTube? Import your history so those videos stop showing in the feed.</p>
+        <ol class="steps">
+          <li>Open <a href="https://takeout.google.com/" target="_blank" rel="noopener">Google Takeout</a>, press <em>Deselect all</em> and tick only <strong>YouTube and YouTube Music</strong>.</li>
+          <li>Press <em>All YouTube data included</em>, leave only <strong>history</strong> ticked. (HTML or JSON: both work.)</li>
+          <li>Create the export. Google emails you a <code>.zip</code> (minutes to hours). Upload it here as it is.</li>
+        </ol>
+        <form method="post" action="/library/import" enctype="multipart/form-data" class="import-form">
+          <input type="hidden" name="token" value="{{ history.token }}">
+          <input type="file" name="file" accept=".zip,.json,.html" required>
+          <button class="primary">Import</button>
+        </form>
+        <p class="muted small">Read on this PC only: Fealty keeps which videos you watched, not the file. Only videos from your
+          channels are marked (up to {{ history.max_mb }} MB per file).</p>
+        {% if history.imported_count %}
+          <form method="post" action="/library/import/undo" class="inline">
+            <input type="hidden" name="token" value="{{ history.token }}">
+            <button>Undo import ({{ history.imported_count }} videos)</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <p class="muted">Importing your YouTube history is done on the PC.</p>
+      {% endif %}
+    </section>
   </main>
 {% endblock %}

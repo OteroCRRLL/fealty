@@ -18,7 +18,7 @@ from typing import Annotated
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import BackgroundTasks, FastAPI, Form, Request, Response
+from fastapi import BackgroundTasks, FastAPI, Form, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -53,6 +53,7 @@ from fealty.google_auth import (
     TokenStore,
 )
 from fealty.guests import GuestService
+from fealty.history_import import HistoryFileError, parse_history
 from fealty.library import LibraryService, UnknownVideoError
 from fealty.models import DEFAULT_USER_ID, Channel, OAuthToken, Subscription, Video
 from fealty.quota import QuotaBudgetExceededError, QuotaTracker
@@ -133,6 +134,13 @@ NOTICES: dict[str, tuple[str, str]] = {
     "rss_started": ("ok", "Checking for new uploads. Reload the page in a moment."),
     "refresh_started": ("ok", "Refreshing the oldest video details. Reload the page in a moment."),
     "update_checked": ("ok", "Checked for updates."),
+    "import_done": ("ok", "History imported."),
+    "import_undone": ("ok", "Import undone."),
+    "import_failed": ("bad", "Couldn't import that file."),
+    "import_too_big": (
+        "bad",
+        "That file is too big. In Google Takeout, export only YouTube's “history”.",
+    ),
     "pin_saved": ("ok", "PIN saved. Any device signed in before has to enter it again."),
     "pin_removed": ("ok", "PIN removed: Fealty can only be opened on this PC now."),
     "devices_signed_out": ("ok", "All other devices are signed out."),
@@ -819,9 +827,52 @@ def create_app(
         }
         return templates.TemplateResponse(request, "newest.html", context)
 
+    @app.post("/library/import", response_model=None)
+    async def library_import(
+        request: Request, file: UploadFile, token: Annotated[str, Form()] = ""
+    ) -> Response:
+        if not setup_allowed(request, token):
+            return forbidden
+        limit = settings.history_import.max_file_mb * 1024 * 1024
+        data = await file.read(limit + 1)
+        if len(data) > limit:
+            return library_redirect("import_too_big")
+        try:
+            entries = await asyncio.to_thread(parse_history, file.filename or "", data)
+        except HistoryFileError as exc:
+            log.info("history import refused", extra={"reason": str(exc)})
+            return library_redirect("import_failed", detail=str(exc))
+        result = await asyncio.to_thread(library.import_watched, entries)
+        summary = (
+            f"{result.in_file} videos in your history, {result.known} from your channels, "
+            f"{result.marked} newly marked watched."
+        )
+        return library_redirect("import_done", detail=summary)
+
+    @app.post("/library/import/undo", response_model=None)
+    def library_import_undo(request: Request, token: Annotated[str, Form()] = "") -> Response:
+        if not setup_allowed(request, token):
+            return forbidden
+        count = library.undo_import()
+        return library_redirect("import_undone", detail=f"{count} videos unmarked.")
+
+    def library_redirect(notice: str, detail: str | None = None) -> RedirectResponse:
+        query = {"notice": notice, **({"imported": detail} if detail else {})}
+        return RedirectResponse(f"/library?{urlencode(query)}#import", status_code=303)
+
     @app.get("/library", response_class=HTMLResponse)
-    def library_page(request: Request) -> HTMLResponse:
+    def library_page(
+        request: Request, notice: str | None = None, imported: str | None = None
+    ) -> HTMLResponse:
         context = {
+            "notice": NOTICES.get(notice or ""),
+            "imported": imported,
+            "history": {
+                "local": request_is_local(request),
+                "token": setup_token,
+                "imported_count": library.imported_count(),
+                "max_mb": settings.history_import.max_file_mb,
+            },
             "continue_watching": library.continue_watching(),
             "watch_later": library.watch_later(),
             "watched": library.watched(limit=LIBRARY_LIST_LIMIT),
