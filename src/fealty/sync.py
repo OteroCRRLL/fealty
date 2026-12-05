@@ -26,10 +26,11 @@ from fealty.catalog import (
     upsert_videos,
 )
 from fealty.clock import Clock, utcnow
-from fealty.config import SyncSettings
+from fealty.config import RetentionSettings, SyncSettings
 from fealty.google_auth import NotConnectedError
 from fealty.guests import GuestService, GuestSyncResult
 from fealty.models import DEFAULT_USER_ID, Channel, Subscription, SyncRun, Video
+from fealty.retention import RefreshResult, purge_expired, refresh
 from fealty.timeparse import parse_api_time
 from fealty.youtube import MAX_RESULTS, YouTubeClient
 
@@ -39,6 +40,7 @@ KIND_SUBSCRIPTIONS = "subscriptions"
 KIND_CATALOG = "catalog"
 KIND_RSS = "rss"
 KIND_GUESTS = "guests"
+KIND_REFRESH = "refresh"
 
 MODE_RECENT = "recent"
 MODE_FULL = "full"
@@ -158,6 +160,7 @@ def apply_subscriptions(
         channel.description = r.description
         channel.thumbnail_url = r.thumbnail_url
         channel.updated_at = now
+        channel.refreshed_at = now
 
         sub = existing.get(channel_id)
         if sub is None:
@@ -196,8 +199,10 @@ class SyncService:
         settings: SyncSettings,
         clock: Clock = utcnow,
         guests: GuestService | None = None,
+        retention: RetentionSettings | None = None,
     ) -> None:
         self._sessions = session_factory
+        self._retention = retention or RetentionSettings()
         self._guests = guests
         self._yt = youtube
         self._rss = rss
@@ -224,6 +229,18 @@ class SyncService:
         if guests is None:
             return GuestSyncResult()
         return self._job(KIND_GUESTS, trigger, lambda: guests.discover(self._yt))
+
+    def refresh_data(self, trigger: str) -> RefreshResult:
+        """Re-read the oldest videos and channels: YouTube allows keeping them 30 days at most."""
+        return self._job(
+            KIND_REFRESH,
+            trigger,
+            lambda: refresh(self._yt, self._sessions, self._retention, self._clock),
+        )
+
+    def purge_expired(self) -> None:
+        """Delete what couldn't be refreshed in time. Local only: runs even when disconnected."""
+        purge_expired(self._sessions, self._retention, self._clock())
 
     @property
     def is_running(self) -> bool:
@@ -441,11 +458,17 @@ class SyncService:
             return False  # mentions come from the catalogs: wait until they are complete
         return self._due(KIND_GUESTS, timedelta(hours=self._guests.settings.interval_hours))
 
+    def refresh_due(self) -> bool:
+        if self.pending_catalog_count() > 0:
+            return False  # catalogs first: they are fresh anyway
+        return self._due(KIND_REFRESH, timedelta(hours=self._retention.refresh_interval_hours))
+
     def run_scheduled(self) -> None:
         jobs: list[tuple[Callable[[], bool], Callable[[str], object]]] = [
             (self.subscriptions_due, self.sync_subscriptions),
             (self.catalogs_due, self.sync_catalogs),
             (self.rss_due, self.check_new_uploads),
+            (self.refresh_due, self.refresh_data),
             (self.guests_due, self.discover_guests),
         ]
         for due, job in jobs:
@@ -468,6 +491,11 @@ async def scheduler_loop(
 ) -> None:
     """Background loop started with the app."""
     while True:
+        try:
+            # YouTube's time limits apply whether or not Google is connected.
+            await asyncio.to_thread(service.purge_expired)
+        except Exception:
+            log.exception("purge of expired data failed")
         try:
             if connected():
                 await asyncio.to_thread(service.run_scheduled)

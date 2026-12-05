@@ -54,6 +54,7 @@ from fealty.guests import GuestService
 from fealty.library import LibraryService, UnknownVideoError
 from fealty.models import DEFAULT_USER_ID, Channel, OAuthToken, Subscription, Video
 from fealty.quota import QuotaBudgetExceededError, QuotaTracker
+from fealty.retention import forget_account_data, purge_expired
 from fealty.setup import (
     API_LIBRARY_URL,
     AUDIENCE_URL,
@@ -76,6 +77,7 @@ from fealty.setup import (
 from fealty.sync import (
     KIND_CATALOG,
     KIND_GUESTS,
+    KIND_REFRESH,
     KIND_RSS,
     KIND_SUBSCRIPTIONS,
     SyncAlreadyRunningError,
@@ -108,6 +110,7 @@ NOTICES: dict[str, tuple[str, str]] = {
     "sync_running": ("warn", "A sync is already running. Try again in a moment."),
     "catalog_started": ("ok", "Catalog download started. Reload the page to see progress."),
     "rss_started": ("ok", "Checking for new uploads. Reload the page in a moment."),
+    "refresh_started": ("ok", "Refreshing the oldest video details. Reload the page in a moment."),
     "guests_started": ("ok", "Looking for guest channels. Reload the page in a minute."),
     "not_connected": ("warn", "Connect with Google first."),
     "settings_saved": ("ok", "Saved. The next Refresh of the feed uses the new values."),
@@ -170,7 +173,9 @@ def _build_google(
     oauth = GoogleOAuth(settings.google, settings.oauth_redirect_uri, http)
     credentials = Credentials(oauth, store)
     youtube = YouTubeClient(http, credentials, quota, settings.google.api_key.get_secret_value())
-    sync = SyncService(sessions, youtube, RssClient(http), settings.sync, clock, guests)
+    sync = SyncService(
+        sessions, youtube, RssClient(http), settings.sync, clock, guests, settings.retention
+    )
     return GoogleServices(oauth, store, credentials, youtube, sync), None
 
 
@@ -281,6 +286,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         db.upgrade_to_head(engine)
+        # YouTube's time limits apply even if Google was never connected again.
+        purge_expired(sessions, settings.retention, clock())
         log.info(
             "app started",
             extra={
@@ -367,7 +374,7 @@ def create_app(
         last_runs = (
             {
                 kind: google.sync.last_run(kind)
-                for kind in (KIND_SUBSCRIPTIONS, KIND_CATALOG, KIND_RSS, KIND_GUESTS)
+                for kind in (KIND_SUBSCRIPTIONS, KIND_CATALOG, KIND_RSS, KIND_REFRESH, KIND_GUESTS)
             }
             if google
             else {}
@@ -734,7 +741,10 @@ def create_app(
             google.oauth.revoke(refresh_token)
         google.store.delete()
         google.credentials.forget()
-        log.info("google disconnected")
+        # YouTube's policies: account data goes when the user disconnects.
+        with sessions.begin() as s:
+            removed = forget_account_data(s)
+        log.info("google disconnected", extra={"subscriptions_deleted": removed})
         return redirect("disconnected")
 
     @app.post("/sync/subscriptions")
@@ -784,6 +794,15 @@ def create_app(
             return redirect("sync_running")
         background.add_task(_run_quietly, google.sync.check_new_uploads, "manual")
         return redirect("rss_started")
+
+    @app.post("/sync/refresh")
+    def sync_refresh(background: BackgroundTasks) -> RedirectResponse:
+        if google is None or not is_connected():
+            return redirect("not_connected")
+        if google.sync.is_running:
+            return redirect("sync_running")
+        background.add_task(_run_quietly, google.sync.refresh_data, "manual")
+        return redirect("refresh_started")
 
     # --- Setup page -------------------------------------------------------------------------
     # Writes Google values to .env. Two guards against other websites driving it from the

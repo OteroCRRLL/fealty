@@ -84,6 +84,22 @@ class SyncSettings(BaseModel):
     http_timeout_seconds: float = Field(default=20.0, gt=0)
 
 
+class RetentionSettings(BaseModel):
+    """How long data read from YouTube is kept. YouTube's developer policies (III.E.4): public
+    data at most 30 days before it is refreshed or deleted; account data (the subscription
+    list) deleted within 7 days of disconnecting."""
+
+    # Delete what hasn't been refreshed in this many days. Google's limit is 30: never more.
+    max_age_days: int = Field(default=30, ge=1, le=30)
+    # Refresh videos and channels once they are this old (margin before max_age_days).
+    refresh_after_days: int = Field(default=25, ge=1, le=29)
+    # How often the refresh job runs. Each run refreshes an even share of the catalog, so the
+    # cost is spread out (about 1 unit per 50 videos).
+    refresh_interval_hours: float = Field(default=6.0, gt=0)
+    # At most this many API units per refresh run.
+    refresh_max_units: int = Field(default=200, ge=1)
+
+
 class FeedSettings(BaseModel):
     """Tunables of the feed algorithm (see docs/architecture.md, section 5)."""
 
@@ -178,6 +194,7 @@ class Settings(BaseSettings):
     google: GoogleSettings = GoogleSettings()
     quota: QuotaSettings = QuotaSettings()
     sync: SyncSettings = SyncSettings()
+    retention: RetentionSettings = RetentionSettings()
     feed: FeedSettings = FeedSettings()
     player: PlayerSettings = PlayerSettings()
     guests: GuestSettings = GuestSettings()

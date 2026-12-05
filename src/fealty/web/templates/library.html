@@ -13,7 +13,7 @@
                 {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
               </a>
               <div class="info">
-                <a href="/watch/{{ item.video_id }}"><strong>{{ item.title }}</strong></a>
+                <a href="/watch/{{ item.video_id }}"><strong>{{ item.title or "Details deleted (not on YouTube, or not refreshed in 30 days)" }}</strong></a>
                 <div class="meta">{{ item.channel_title }}
                   {% if item.duration_seconds %}&middot; {{ item.duration_seconds | duration }}{% endif %}
                   {% if item.progress and button_action == "forget_progress" %}&middot; at {{ item.position_seconds | duration }} ({{ (item.progress * 100) | round | int }}%){% endif %}

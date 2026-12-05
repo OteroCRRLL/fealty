@@ -315,7 +315,7 @@ def test_rss_failure_of_one_channel_does_not_stop_others(
 # --- Scheduling and stats -------------------------------------------------------------------
 
 
-def test_scheduled_run_does_subscriptions_then_catalogs_then_rss(
+def test_scheduled_run_does_subscriptions_catalogs_rss_then_refresh(
     service: SyncService, sessions: sessionmaker[Session], router: respx.Router
 ) -> None:
     fakes.mock_subscriptions(router, [[fakes.sub_item("UCa", "A")]])
@@ -327,7 +327,7 @@ def test_scheduled_run_does_subscriptions_then_catalogs_then_rss(
 
     with sessions() as s:
         kinds = [r.kind for r in s.scalars(select(SyncRun).order_by(SyncRun.id))]
-    assert kinds == ["subscriptions", "catalog", "rss"]
+    assert kinds == ["subscriptions", "catalog", "rss", "refresh"]
     assert set(_videos(sessions, "UCa")) == {"a1"}
 
 

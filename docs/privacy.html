@@ -82,7 +82,7 @@
     <h2>Your choices</h2>
     <ul>
       <li><strong>Disconnect</strong> at any time from Fealty's "Status &amp; channels" page. This also revokes the
-        Google permission.</li>
+        Google permission and deletes your subscription list from Fealty straight away.</li>
       <li>You can also revoke Fealty's access from your Google account at
         <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>
         (more in <a href="https://security.google.com/settings/security/permissions">Google's security settings</a>).</li>
@@ -92,10 +92,21 @@
 
     <h2>Data kept from YouTube</h2>
     <p>
-      Your subscriptions are read again from YouTube every few hours, and new uploads are added as they appear. The
-      view and like counts of a video are updated when you open it. If you disconnect your Google account, revoke
-      access or stop using Fealty, you can delete the stored data as described above.
+      Fealty follows the time limits of the
+      <a href="https://developers.google.com/youtube/terms/developer-policies">YouTube API Services Developer Policies</a>:
     </p>
+    <ul>
+      <li>Your subscriptions are read again from YouTube every few hours, and new uploads are added as they appear.</li>
+      <li>Video and channel details (titles, descriptions, thumbnails, view and like counts) are read again from
+        YouTube before they are 30 days old. Videos that YouTube no longer returns (deleted or made private) are
+        deleted from Fealty.</li>
+      <li>Anything that could not be read again within 30 days (for example because you disconnected, or Fealty was
+        not running) is deleted automatically, at the latest the next time Fealty starts. For videos in your own history (watched, hidden,
+        watch later), only the video's ID is kept, so your history still knows which video it was; everything YouTube
+        said about it is deleted.</li>
+      <li>If you revoke access from your Google account instead of using Disconnect, your subscription list is deleted
+        within 30 days.</li>
+    </ul>
 
     <h2>Children</h2>
     <p>Fealty is not directed to children under 13.</p>

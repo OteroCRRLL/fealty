@@ -82,6 +82,9 @@ Everything else is configured in `config.toml`.
 - **Quota:** YouTube gives each project 10,000 free API units a day. Fealty stays under a
   configurable budget (8,000 by default) and shows what it has used.
 - **Comments** need an extra, optional API key: see step 7 of the setup guide.
+- **30-day limit:** YouTube's rules let apps keep video details for 30 days at most, so Fealty
+  quietly re-reads them in small batches (about 50 units a day). If Fealty can't reach YouTube for
+  30 days, it deletes those details and downloads them again when you reconnect.
 - Fealty is a personal project, not affiliated with YouTube or Google.
 
 ## Develop

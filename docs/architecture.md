@@ -139,6 +139,31 @@ Measured in Phase 2 (`docs/spikes.md`, spike 2): first full download of 36 chann
 - The server listens on `127.0.0.1` only, until the mini-PC phase adds proper access control.
 - No personal data is sent anywhere except Google's own APIs, which the owner logs into.
 
+## YouTube's time limits (`retention.py`)
+
+[YouTube API Services Developer Policies](https://developers.google.com/youtube/terms/developer-policies), read 2026-12-05:
+
+- **III.E.4:** public API data (titles, descriptions, thumbnails, counts) may be stored at most 30 days, then it
+  must be refreshed or deleted. No exception for personal use or for ids.
+- **III.D.2:** after Disconnect in the app, account data is deleted within 7 days; after revoking from Google's
+  settings, within 30 days.
+
+How Fealty complies:
+
+- `video.refreshed_at` and `channel.refreshed_at` (migration 0010) record the last read from YouTube.
+- **Refresh job** (`refresh`, every `retention.refresh_interval_hours`): re-reads the oldest videos with
+  `videos.list` (50 per unit) and channels past `refresh_after_days` (25). Each run takes at least an even share of the
+  catalog (catalog / runs per 25 days), so the cost stays flat: ~11 units per run for ~52,000 videos. A video missing
+  from a successful reply is deleted; an error reply deletes nothing. A channel `channels.list` no longer returns is
+  deleted with its videos.
+- **Purge** (`purge_expired`, at start-up and every scheduler tick, even when disconnected; no network): deletes
+  what is older than `max_age_days` (30, the maximum the settings accept). A video in the user's own history
+  (`video_state`) keeps a bare row (id only, `available = False`, details blanked) so the history survives; a
+  starred or still-referenced channel keeps a bare row too. Expired videos reset their channel's
+  `catalog_synced_at`, so the catalog is downloaded again once connected. The subscription list goes when no
+  subscriptions sync has succeeded within the limit; channel links and handle lookups expire the same way.
+- **Disconnect** deletes the subscription list at once (`forget_account_data`).
+
 ## 10. Future (not planned in detail)
 
 More session filters (channel picks, no guests…), channel groups, per-channel tuning UI, Google Takeout history import, Docker on the mini-PC, TV/projector-friendly UI, multiple users.

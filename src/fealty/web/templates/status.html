@@ -38,8 +38,9 @@
     <form method="post" action="/sync/catalogs"><button>Download missing catalogs{% if pending_catalogs %} ({{ pending_catalogs }}){% endif %}</button></form>
     <form method="post" action="/sync/new-uploads"><button>Check for new uploads</button></form>
     <form method="post" action="/sync/guests"><button>Find guest channels</button></form>
+    <form method="post" action="/sync/refresh" title="YouTube allows keeping video details 30 days at most: Fealty re-reads the oldest every few hours"><button>Refresh old details</button></form>
     <table class="runs">
-      {% for kind, label in [("subscriptions", "Subscriptions"), ("catalog", "Catalogs"), ("rss", "New uploads"), ("guests", "Guests")] %}
+      {% for kind, label in [("subscriptions", "Subscriptions"), ("catalog", "Catalogs"), ("rss", "New uploads"), ("refresh", "Refresh (30-day limit)"), ("guests", "Guests")] %}
         {% set run = last_runs.get(kind) %}
         <tr><td>{{ label }}</td>
           {% if run %}

@@ -10,11 +10,14 @@ import pytest
 import respx
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from fealty import db
 from fealty.config import GoogleSettings, Settings
 from fealty.google_auth import REVOKE_URL
 from fealty.logging_setup import setup_logging
+from fealty.models import Subscription
 from fealty.web.app import create_app
 from tests import fakes
 from tests.conftest import FakeClock
@@ -191,6 +194,19 @@ def test_disconnect_revokes_and_forgets(client: TestClient, router: respx.Router
     assert client.post("/auth/disconnect").headers["location"] == "/status?notice=disconnected"
     assert revoke.call_count == 1
     assert "Not connected" in client.get("/status").text
+
+
+def test_disconnect_deletes_the_subscription_list(client: TestClient, router: respx.Router) -> None:
+    # YouTube's policies (III.D.2): account data goes within 7 days of disconnecting.
+    fakes.mock_subscriptions(router, [[fakes.sub_item("UC1", "One")]])
+    _login(client, router)
+    router.post(REVOKE_URL).mock(return_value=httpx.Response(200))
+    engine = client.app.state.engine  # type: ignore[attr-defined]
+    with Session(engine) as s:
+        assert s.scalar(select(func.count()).select_from(Subscription)) == 1
+    client.post("/auth/disconnect")
+    with Session(engine) as s:
+        assert s.scalar(select(func.count()).select_from(Subscription)) == 0
 
 
 # --- Feed ----------------------------------------------------------------------------------

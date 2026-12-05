@@ -32,13 +32,19 @@ class Channel(Base):
     featured_checked_at: Mapped[datetime | None]
     # Last download of a guest channel's recent videos (not its full catalog).
     guest_videos_at: Mapped[datetime | None]
+    # Last time title, description and picture were read from YouTube. YouTube's policies:
+    # refresh or delete within 30 days (see retention.py).
+    refreshed_at: Mapped[datetime | None]
 
 
 class Video(Base):
     """A long-form video (from the channel's UULF playlist: no Shorts)."""
 
     __tablename__ = "video"
-    __table_args__ = (Index("ix_video_channel_published", "channel_id", "published_at"),)
+    __table_args__ = (
+        Index("ix_video_channel_published", "channel_id", "published_at"),
+        Index("ix_video_refreshed", "refreshed_at"),
+    )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     channel_id: Mapped[str] = mapped_column(ForeignKey("channel.id", ondelete="CASCADE"))
@@ -58,6 +64,9 @@ class Video(Base):
     had_live_details: Mapped[bool] = mapped_column(default=False)
     # False when YouTube no longer returns it (deleted or private).
     available: Mapped[bool] = mapped_column(default=True)
+    # Last time its details were read from YouTube. YouTube's policies: refresh or delete
+    # within 30 days (see retention.py). None = its YouTube data was deleted.
+    refreshed_at: Mapped[datetime | None]
     first_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 

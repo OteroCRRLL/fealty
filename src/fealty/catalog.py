@@ -195,6 +195,7 @@ def upsert_videos(
         row.had_live_details = v.had_live_details
         row.available = True
         row.updated_at = now
+        row.refreshed_at = now
     return new
 
 
@@ -217,11 +218,13 @@ def store_unavailable(
                     available=False,
                     first_seen_at=now,
                     updated_at=now,
+                    refreshed_at=now,
                 )
             )
         else:
             row.available = False
             row.updated_at = now
+            row.refreshed_at = now
 
 
 class RssClient:

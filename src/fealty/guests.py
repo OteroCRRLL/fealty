@@ -515,6 +515,7 @@ class GuestService:
                     thumbs = snippet.get("thumbnails", {})
                     best = thumbs.get("high") or thumbs.get("medium") or thumbs.get("default")
                     channel.thumbnail_url = best.get("url") if best else None
+                    channel.refreshed_at = now
                     s.add(channel)
         new = 0
         refreshed = 0

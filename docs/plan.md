@@ -80,7 +80,8 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
 
 - **9a. 7-day login:** a public home page and privacy policy (GitHub Pages) that every user can enter in their own Google project, so it can be set to "In production". Tried first on the owner's project; success = still logged in after 8 days without reconnecting.
 - **9b. Setup:** a detailed step-by-step guide with screenshots, and in-app checks for each step (client ID, API enabled, redirect URI, API key).
-- **9c. Docker (planned, not started).**
+- **9c. YouTube's time limits** (developer policies III.E.4 and III.D.2): video and channel details refreshed before they are 30 days old (an even share every 6 hours, ~1 unit per 50 videos), deleted if that wasn't possible; what YouTube no longer returns is deleted; Disconnect deletes the subscription list. The user's own history keeps bare video ids.
+- **9d. Docker (planned, not started).**
   - `Dockerfile` (Python 3.14 + uv), `.dockerignore` (never `.env`, `data/`, `.venv/`), `docker-compose.yml` example: port `127.0.0.1:8000`, `./data` and `./logs` as volumes, `env_file: .env`.
   - Inside the container the app listens on `0.0.0.0` (`FEALTY_SERVER__HOST`); on the PC nothing changes.
   - GitHub Actions builds the image and checks `/health` on every push (no Docker needed on the owner's PC).

@@ -24,6 +24,13 @@ catalog_first_pass_videos = 50   # Newest videos per channel downloaded before f
 scheduler_tick_seconds = 60
 http_timeout_seconds = 20
 
+[retention]
+# YouTube's developer policies: public data at most 30 days before it is refreshed or deleted.
+max_age_days = 30          # Delete what hasn't been refreshed in this many days (max 30).
+refresh_after_days = 25    # Refresh videos and channels once they are this old.
+refresh_interval_hours = 6 # Each run refreshes an even share of the catalog (~1 unit / 50 videos).
+refresh_max_units = 200    # At most this many API units per run.
+
 [feed]
 size = 24                 # Videos per feed.
 fresh_share = 0.3         # Up to 30% of the slots go to recent uploads...
