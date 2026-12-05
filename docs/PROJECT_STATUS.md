@@ -4,7 +4,7 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): approved 2026-12-04 (fair feed, fresh slots, boost, stable feed with history). Phase 4 (player, watched, veto, watch later, continue watching): approved 2026-12-04 after testing in Brave. Phase 5 (guests): approved 2026-12-04 (with the reaction-channel vote fix, spike 4c). Phase 6 (comfort): approved 2026-12-04. Phase 7 (visual design): approved 2026-12-04. Dark theme with the owner's palette, monospace interface, logo variant D, left sidebar (menu, filters, channel filter, status). Phase 8 (likes and read-only comments) in progress on branch `phase-8-comments`; comments need an API key in `.env`.
+**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): approved 2026-12-04 (fair feed, fresh slots, boost, stable feed with history). Phase 4 (player, watched, veto, watch later, continue watching): approved 2026-12-04 after testing in Brave. Phase 5 (guests): approved 2026-12-04 (with the reaction-channel vote fix, spike 4c). Phase 6 (comfort): approved 2026-12-04. Phase 7 (visual design): approved 2026-12-04. Dark theme with the owner's palette, monospace interface, logo variant D, left sidebar (menu, filters, channel filter, status). Phase 8 (likes and read-only comments): approved 2026-12-05; comments need an API key in `.env`. Repo prepared to go public 2026-12-05 (MIT license, README with screenshots, author email replaced by the GitHub no-reply address in the whole history).
 
 Real-world numbers from the owner's account: 35 subscriptions synced in ~0.4 s for 1 quota unit; a new subscription appeared after a manual sync (+1). Unsubscribe (-1) is covered by automated tests; the owner chose not to test it manually. OAuth app is in **Testing** mode (owner added as test user), because publishing requires a home page and a privacy policy URL, so a weekly re-login is expected.
 
@@ -43,11 +43,13 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 | 2026-12-04 | Left sidebar: menu, filters, channel list (click = only that channel, a session filter that uses up nothing) and status (quota, last sync, Google login days). Continue watching goes below the feed. |
 | 2026-12-04 | Every commit is pushed to GitHub (standing permission from the owner). |
 | 2026-12-04 | OAuth only, no API key (one fewer secret). Scheduler = small asyncio loop, not APScheduler. |
+| 2026-12-05 | Comments are read with an API key (optional, `.env`): the read-only login can't read them, and the wider `youtube.force-ssl` permission was rejected. Comments are never stored. |
+| 2026-12-05 | Repo to be made public (owner's decision, for a Reddit post). MIT license. Commits use the GitHub no-reply email. |
 
 ## Open questions
 
 - OAuth app stays in **Testing** (Google requires a home page and privacy policy URL to publish). Option: publish both on GitHub Pages (public; shows the GitHub username) and retry publishing. Unverified whether Google then accepts it. Until then, expect a re-login about every 7 days.
-- Rotate the OAuth client secret (it was pasted in a chat on 2026-12-04); the owner pastes the new one into `.env` directly.
+- Rotate the OAuth client secret (it was pasted in a chat on 2026-12-04) and the comments API key (pasted on 2026-12-05); the owner pastes the new ones into `.env` directly.
 - If published later: confirm that "In production" (unverified) avoids the 7-day token expiry. Only time can tell: watch `logs/mytube.log` for `google refresh token rejected` (it includes `token_age_days`).
 - Mini-PC: Google allows http redirect URIs only for localhost; remote login will need HTTPS or a tunnel.
 - ~~Confirm that the `UULF` playlist trick excludes Shorts~~: confirmed in Phase 0 (0/75 errors). Past live streams are NOT excluded (566 found in Phase 2); kept, as the owner accepts lives. Option to hide them later via `had_live_details`.
@@ -55,4 +57,4 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 - Session filters: what they should be (later).
 - Option: make regular slots fairer within a session (prefer channels shown less in this session) instead of pure chance.
 - UI language: English for now; ask the owner whether to switch to Spanish (Phase 7 at the latest).
-- GitHub: private repo created and pushed (2026-12-04). Always ask the owner before each push.
+- GitHub: repo created 2026-12-04; every commit is pushed (standing permission). The owner makes it public themselves.
