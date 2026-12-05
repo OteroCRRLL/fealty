@@ -11,8 +11,26 @@ New installs also take the latest release (or `main` while none exists).
    ```
    git tag v0.2.0
    git push origin v0.2.0
-   gh release create v0.2.0 --title "Fealty 0.2.0" --notes "What changed, in a few lines."
+   git archive --format=zip --prefix=fealty-0.2.0/ -o fealty.zip v0.2.0
+   gh release create v0.2.0 fealty.zip --title "Fealty 0.2.0" --notes "What changed, in a few lines."
    ```
+
+   `fealty.zip` (the code of the tag) is what the installer downloads: attaching it is what makes
+   GitHub count installs. Delete the local `fealty.zip` afterwards.
+
+## How many downloads
+
+GitHub counts downloads of `fealty.zip` per release: new installs plus updates made with the
+installer (the Update button of 0.2.0 still uses GitHub's source ZIP, which isn't counted). It's
+only a number: nothing about who downloaded. To see it:
+
+```
+gh api repos/OteroCRRLL/fealty/releases --jq '.[] | "\(.tag_name): \(.assets[0].download_count // 0)"'
+```
+
+or open https://api.github.com/repos/OteroCRRLL/fealty/releases and look for `download_count`.
+For visits and where people come from: GitHub → the repository → **Insights** → **Traffic** (last
+14 days).
 
 Versions are `MAJOR.MINOR.PATCH` numbers. Tags with anything else (`v0.2.0-beta`) are ignored by
 the update check, and so are GitHub pre-releases and drafts.

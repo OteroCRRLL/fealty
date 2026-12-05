@@ -97,7 +97,13 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ("fealty-install-" + [guid]::NewGuid
 New-Item -ItemType Directory $tmp | Out-Null
 try {
     $zip = Join-Path $tmp "fealty.zip"
-    Invoke-WebRequest -Uri "https://github.com/$repo/archive/$ref.zip" -OutFile $zip -UseBasicParsing
+    # A release has the code attached as fealty.zip: GitHub counts those downloads (just a number,
+    # nothing about who). Older releases and branches: GitHub's own source ZIP.
+    try {
+        Invoke-WebRequest -Uri "https://github.com/$repo/releases/download/$ref/fealty.zip" -OutFile $zip -UseBasicParsing
+    } catch {
+        Invoke-WebRequest -Uri "https://github.com/$repo/archive/$ref.zip" -OutFile $zip -UseBasicParsing
+    }
     Expand-Archive -Path $zip -DestinationPath $tmp
     $source = Get-ChildItem $tmp -Directory | Select-Object -First 1
     if (-not (Test-Path (Join-Path $source.FullName "pyproject.toml"))) { Stop-Install "The download looks wrong." }
