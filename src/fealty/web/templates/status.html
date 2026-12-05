@@ -11,10 +11,11 @@
     <h2>Google</h2>
     {% if google_problem == "missing" %}
       <p class="bad">Google is not configured yet.</p>
-      <p>Follow <code>docs/setup-google.md</code>, put the values in <code>.env</code> and restart the app.
-         The redirect URI to register is <code>{{ redirect_uri }}</code>.</p>
+      <p>The <a href="/setup">Setup page</a> guides you through it. The redirect URI to register is
+         <code>{{ redirect_uri }}</code>.</p>
     {% elif google_problem == "bad_key" %}
-      <p class="bad"><code>FEALTY_GOOGLE__TOKEN_KEY</code> in <code>.env</code> is not a valid key.</p>
+      <p class="bad"><code>FEALTY_GOOGLE__TOKEN_KEY</code> in <code>.env</code> is not a valid key.
+         <a href="/setup">Fix it on the Setup page</a>.</p>
     {% elif connection.needs_reconnect %}
       <p class="bad">The Google connection stopped working on {{ connection.last_refresh_error_at | localtime }}.
          Please connect again.</p>
@@ -22,6 +23,7 @@
     {% elif connection.connected %}
       <p class="ok">Connected since {{ connection.connected_since | localtime }}.</p>
       <form method="post" action="/auth/disconnect"><button>Disconnect</button></form>
+      <p class="muted">The <a href="/setup">Setup page</a> checks every step of the Google setup and saves the API key for comments.</p>
     {% else %}
       <p>Not connected.</p>
       <a class="button" href="/auth/login">Connect with Google</a>

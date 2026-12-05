@@ -40,26 +40,20 @@ account. Setup takes about 15 minutes, once.
    uv sync
    ```
 
-2. **Create your own Google Cloud project** (free, no billing account) so Fealty can read your
-   subscriptions: follow [docs/setup-google.md](docs/setup-google.md).
-
-3. **Create `.env`:** copy `.env.example` to `.env` and fill in the values from step 2. For
-   `FEALTY_GOOGLE__TOKEN_KEY`, generate a key with:
-
-   ```
-   uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-   ```
-
-   `.env` holds your secrets: never share it or commit it.
-
-4. **Run it:**
+2. **Run it:**
 
    ```
    uv run fealty
    ```
 
-   Open http://127.0.0.1:8000 and press **Connect with Google**. The first sync of all your channels'
-   videos takes a few minutes.
+   Open http://127.0.0.1:8000. The first time, Fealty opens its **Setup page**.
+
+3. **Connect your Google account:** Fealty reads your subscriptions through your own free Google
+   Cloud project (no billing account). Follow [docs/setup-google.md](docs/setup-google.md) to
+   create it, then paste the two values it gives you into the Setup page. The Setup page saves
+   them, checks every step and tells you what to fix. No files to edit.
+
+   The first sync of all your channels' videos takes a few minutes.
 
 ### Desktop shortcut (Windows)
 

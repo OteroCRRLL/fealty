@@ -13,7 +13,7 @@
   </div>
 {% endmacro %}
 {% if problem %}
-  <p class="muted comments-problem">{{ problem }}</p>
+  <p class="muted comments-problem">{{ problem }}{% if problem_link %}<a href="{{ problem_link[0] }}">{{ problem_link[1] }}</a>.{% endif %}</p>
 {% elif result.threads is defined %}
   {% for t in result.threads.items %}
     <article class="comment">

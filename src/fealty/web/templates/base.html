@@ -66,7 +66,7 @@
 
       <footer class="side-status">
         {% if sb.google_problem or sb.needs_reconnect %}
-          <a class="side-alert" href="/status" title="Google connection">
+          <a class="side-alert" href="{{ '/setup' if sb.google_problem else '/status' }}" title="Google connection">
             <span class="label">{% if sb.needs_reconnect %}Google login expired: reconnect{% else %}Google not set up{% endif %}</span>
             <span class="alert-dot" aria-hidden="true"></span>
           </a>

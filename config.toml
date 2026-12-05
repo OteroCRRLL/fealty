@@ -65,6 +65,7 @@ page_size = 20  # Comments per page on the video page; each page costs 1 API uni
 # Fealty's public pages: the sidebar links to the privacy policy (YouTube's policies ask for it).
 home_url = "https://oterocrrll.github.io/fealty/"
 privacy_url = "https://oterocrrll.github.io/fealty/privacy.html"
+setup_guide_url = "https://github.com/OteroCRRLL/fealty/blob/main/docs/setup-google.md"
 
 [logging]
 dir = "logs"

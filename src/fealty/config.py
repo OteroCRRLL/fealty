@@ -160,6 +160,7 @@ class AboutSettings(BaseModel):
 
     home_url: str = "https://oterocrrll.github.io/fealty/"
     privacy_url: str = "https://oterocrrll.github.io/fealty/privacy.html"
+    setup_guide_url: str = "https://github.com/OteroCRRLL/fealty/blob/main/docs/setup-google.md"
 
 
 class Settings(BaseSettings):
@@ -190,6 +191,8 @@ class Settings(BaseSettings):
 
     # Where the TOML values came from; shown on the status page.
     config_file: Path | None = None
+    # The .env file: the Setup page writes the Google values there.
+    env_path: Path = Path(DEFAULT_ENV_FILE)
 
     @classmethod
     def settings_customise_sources(
@@ -217,6 +220,7 @@ def load_settings(config_path: Path | None = None, env_file: Path | None = None)
     if config_path.is_file():
         values = _read_toml(config_path)
         values["config_file"] = config_path.resolve()
+    values["env_path"] = (env_file or Path(DEFAULT_ENV_FILE)).resolve()
     if env_file is not None:
         return Settings(_env_file=env_file, **values)  # type: ignore[call-arg]
     return Settings(**values)

@@ -383,3 +383,20 @@ table.channels form { display: inline; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Setup page: numbered steps, each with a check mark. */
+.setup .steps { list-style: none; padding: 0; margin: 1.5rem 0; }
+.setup .step { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: .9rem; }
+.setup .step h2 { display: flex; align-items: center; gap: .6rem; font-size: 1.02rem; margin: 0 0 .5rem; }
+.setup .step p { margin: .45rem 0; }
+.setup .small { font-size: .78rem; }
+.mark { flex: none; display: inline-grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; font-size: .8rem; font-weight: 700; border: 1px solid var(--border); color: var(--muted); }
+.mark.ok { color: #0a0a0a; background: var(--lime); border-color: var(--lime); }
+.mark.bad { color: #0a0a0a; background: var(--danger); border-color: var(--danger); }
+.mark.info { color: var(--violet-text); border-color: var(--violet); font-style: italic; }
+.copy-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.copy-row code { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .35rem .6rem; }
+.btn.small { padding: .3rem .7rem; font-size: .8rem; }
+.setup-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .8rem; margin-top: .7rem; }
+.setup-form label { display: flex; flex-direction: column; gap: .3rem; font-size: .82rem; color: var(--muted); flex: 1 1 18rem; }
+.setup-form input { width: 100%; }

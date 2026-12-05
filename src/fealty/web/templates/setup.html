@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Setup · Fealty{% endblock %}
+{% block body_class %}page-setup{% endblock %}
+{% macro mark(state) -%}
+  {#- state: "ok", "bad", "todo" or "info" -#}
+  <span class="mark {{ state }}" aria-hidden="true">{{ {"ok": "✓", "bad": "✗", "todo": "○", "info": "i"}[state] }}</span>
+{%- endmacro %}
+{% block body %}
+<main class="page narrow setup">
+  <h1 class="page-title">Set up Fealty</h1>
+  <p class="muted">
+    Fealty reads your subscriptions through your own (free) Google Cloud project.
+    The <a href="{{ guide_url }}" target="_blank" rel="noopener">step-by-step guide</a> shows what to click in Google Cloud;
+    this page saves the values and checks each step.
+  </p>
+
+  {% if notice %}<div class="notice {{ notice[0] }}">{{ notice[1] }}</div>{% endif %}
+  {% if problem %}<div class="notice bad" role="alert">{{ problem }}</div>{% endif %}
+
+  <ol class="steps">
+    {# 1. Google Cloud project #}
+    <li class="step">
+      <h2>{{ mark("ok" if configured else "info") }} 1. Your Google Cloud project</h2>
+      <p>Create the project, enable <strong>YouTube Data API v3</strong> and fill in the consent screen:
+         <a href="{{ guide_url }}" target="_blank" rel="noopener">guide, steps 1–3</a>.</p>
+      <p>When the guide asks for the <strong>authorised redirect URI</strong> of the OAuth client, use exactly:</p>
+      <div class="copy-row">
+        <code id="redirect-uri">{{ redirect_uri }}</code>
+        <button type="button" class="btn small" data-copy="redirect-uri">Copy</button>
+      </div>
+    </li>
+
+    {# 2. OAuth client #}
+    <li class="step" id="client">
+      <h2>{{ mark("ok" if configured else ("bad" if google_problem == "bad_key" else "todo")) }} 2. The OAuth client</h2>
+      {% if configured %}
+        <p class="ok">Saved. Client ID <code>{{ client_id }}</code>.</p>
+        <p class="muted small">To change it, edit <code>{{ env_path }}</code> and restart Fealty.</p>
+      {% else %}
+        {% if google_problem == "bad_key" %}
+          <p class="bad">The encryption key in <code>.env</code> is not valid. Saving here makes a new one
+             (you will log in again).</p>
+        {% endif %}
+        <p>Paste the two values Google showed when you created the client
+           (<a href="{{ credentials_url }}" target="_blank" rel="noopener">Clients page</a>).
+           Fealty keeps them in <code>{{ env_path }}</code> and never shows the secret again.</p>
+        <form method="post" action="/setup/google" class="setup-form" autocomplete="off">
+          <input type="hidden" name="token" value="{{ token }}">
+          <label>Client ID
+            <input name="client_id" value="{{ client_id }}" spellcheck="false" required
+                   placeholder="1234…-abc….apps.googleusercontent.com">
+          </label>
+          <label>Client secret
+            <input name="client_secret" type="password" spellcheck="false" placeholder="GOCSPX-…">
+          </label>
+          <button class="btn primary">Save</button>
+        </form>
+      {% endif %}
+    </li>
+
+    {# 3. Connect #}
+    <li class="step" id="connect">
+      {% set connected = connection and connection.connected %}
+      <h2>{{ mark("ok" if connected else ("bad" if connection and connection.needs_reconnect else "todo")) }} 3. Connect with Google</h2>
+      {% if not configured %}
+        <p class="muted">After step 2.</p>
+      {% elif connected %}
+        <p class="ok">Connected since {{ connection.connected_since | localtime }}.</p>
+      {% else %}
+        {% if connection and connection.needs_reconnect %}<p class="bad">The Google login stopped working: connect again.</p>{% endif %}
+        <p>Google will warn that the app isn't verified: it is your own app. Choose
+           <strong>Advanced</strong> → <strong>Go to Fealty (unsafe)</strong>, then allow read-only access.</p>
+        <a class="btn primary" href="/auth/login">Connect with Google</a>
+        <p class="muted small">If Google shows <code>redirect_uri_mismatch</code>, the redirect URI of step 1 is missing
+           from your OAuth client or is written differently.</p>
+      {% endif %}
+    </li>
+
+    {# 4. YouTube Data API enabled #}
+    <li class="step" id="api">
+      {% if api_disabled %}{% set state = "bad" %}
+      {% elif subs_run and subs_run.status == "ok" %}{% set state = "ok" %}
+      {% else %}{% set state = "todo" %}{% endif %}
+      <h2>{{ mark(state) }} 4. YouTube Data API enabled</h2>
+      {% if api_disabled %}
+        <p class="bad">Google says YouTube Data API v3 is not enabled in your project.
+           <a href="{{ api_library_url }}" target="_blank" rel="noopener">Enable it</a>, wait a minute, then
+           <a href="/status">sync your subscriptions</a> again.</p>
+      {% elif state == "ok" %}
+        <p class="ok">Your subscriptions were read on {{ subs_run.finished_at | localtime }}.</p>
+      {% elif subs_run and subs_run.status == "error" %}
+        <p class="bad">The last sync failed. Details are on the <a href="/status">status page</a> and in the log file.</p>
+      {% else %}
+        <p class="muted">Checked by the first sync, right after you connect.</p>
+      {% endif %}
+    </li>
+
+    {# 5. Published (no 7-day login) #}
+    <li class="step" id="publish">
+      <h2>{{ mark("ok" if published else "info") }} 5. No weekly login</h2>
+      {% if published %}
+        <p class="ok">Your project is published: the login doesn't expire every 7 days.</p>
+      {% else %}
+        <p>While your project is in <strong>Testing</strong>, Google ends the login every 7 days.
+           To avoid it, follow <a href="{{ guide_url }}#3-configure-the-consent-screen-google-auth-platform" target="_blank" rel="noopener">guide step 3</a>:
+           fill in the branding and <a href="{{ audience_url }}" target="_blank" rel="noopener">publish the app</a>.
+           Then connect again once (logins given in Testing keep expiring).</p>
+        <form method="post" action="/setup/published">
+          <input type="hidden" name="token" value="{{ token }}">
+          <button class="btn">My project is “In production”</button>
+        </form>
+      {% endif %}
+    </li>
+
+    {# 6. API key for comments #}
+    <li class="step" id="api-key">
+      <h2>{{ mark("ok" if has_api_key else "info") }} 6. Comments (optional)</h2>
+      <p>Reading comments needs an <strong>API key</strong>
+         (<a href="{{ guide_url }}#7-api-key-for-comments-optional" target="_blank" rel="noopener">guide step 7</a>).
+         Saving it tests it with one cheap call (1 unit of quota).</p>
+      {% if has_api_key and not key_check %}<p class="ok">An API key is saved.</p>{% endif %}
+      {% if key_check %}
+        <p class="{{ 'ok' if key_check.ok else ('warn-text' if key_check.unknown else 'bad') }}" role="status">
+          {{ key_check.message }}
+          {% if key_check.fix_url %}<a href="{{ key_check.fix_url }}" target="_blank" rel="noopener">Open Google Cloud</a>{% endif %}
+          {% if key_check.ok %}Saved.{% elif key_check.unknown %}Saved anyway: it will be used as it is.{% else %}Not saved.{% endif %}
+        </p>
+      {% endif %}
+      <form method="post" action="/setup/api-key" class="setup-form" autocomplete="off">
+        <input type="hidden" name="token" value="{{ token }}">
+        <label>{% if has_api_key %}Replace the API key{% else %}API key{% endif %}
+          <input name="api_key" type="password" spellcheck="false" required placeholder="AIza…">
+        </label>
+        <button class="btn">Save and test</button>
+      </form>
+    </li>
+  </ol>
+
+  {% if configured and connection and connection.connected %}
+    <p><a class="btn primary" href="/">Go to your feed</a></p>
+  {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelectorAll("[data-copy]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const text = document.getElementById(button.dataset.copy).textContent.trim();
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Select and copy";
+      }
+    });
+  });
+</script>
+{% endblock %}

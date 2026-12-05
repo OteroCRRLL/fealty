@@ -61,6 +61,10 @@ class YouTubeClient:
         self._quota = quota
         self.units_spent = 0  # Since this client was created; used to cost sync runs.
 
+    def set_api_key(self, api_key: str) -> None:
+        """Use a new API key from now on (saved on the Setup page)."""
+        self._api_key = api_key
+
     def get(self, endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
         """Call ``GET /<resource>`` for an endpoint name like ``subscriptions.list``."""
         cost = ENDPOINT_COSTS[endpoint]

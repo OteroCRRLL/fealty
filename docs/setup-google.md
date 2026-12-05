@@ -1,86 +1,124 @@
 # Google Cloud setup (one time, ~15 minutes, free)
 
-Fealty needs an OAuth client so it can read your YouTube subscriptions. **Do not add a billing account**: without one, Google cannot charge anything.
+Fealty reads your YouTube subscriptions through **your own** Google Cloud project: a free account
+area where Google lets you create an "OAuth client" (the thing that lets an app ask for your
+permission). **Do not add a billing account**: without one, Google cannot charge anything.
+
+How it works: you click through steps 1 to 4 in Google Cloud, then paste two values into
+Fealty's **Setup page** (step 5). The Setup page saves them, checks each step and tells you what
+to fix. You don't need to edit any file.
 
 Menu names may differ slightly; Google renames things from time to time.
 
 ## 1. Create the project
 
-1. Open https://console.cloud.google.com and sign in with the Google account you use on YouTube. Accept the terms if asked.
-2. Top bar → project selector → **New project**. Name: `fealty`. Organisation: none. **Create**, then select it.
+1. Open https://console.cloud.google.com and sign in with the Google account you use on YouTube.
+   Accept the terms if asked.
+2. Top bar → project selector (next to the Google Cloud logo) → **New project**.
+   - Project name: `fealty`.
+   - Organisation / location: leave **No organisation**.
+   - **Create**.
+3. Wait a few seconds, then open the project selector again and **select `fealty`**. Every step
+   below happens inside this project: check its name in the top bar.
 
 ## 2. Enable the YouTube Data API
 
-1. Search bar → **YouTube Data API v3** → **Enable**.
+1. Search bar at the top → type `YouTube Data API v3` → open it (Marketplace / API result).
+2. **Enable**. After a few seconds you land on the API's page with a **Manage** button: that means
+   it is on.
 
 ## 3. Configure the consent screen (Google Auth Platform)
 
-1. Search bar → **Google Auth Platform** (formerly "OAuth consent screen") → **Get started**.
-2. App name: `Fealty`. User support email: your email. **Next**.
-3. Audience: **External**. **Next**.
-4. Contact email: your email. **Next** → accept the policy → **Create**.
-5. Left menu → **Branding**. Fill in, then **Save**:
+This is the screen Google shows when you log in to Fealty.
+
+1. Search bar → `Google Auth Platform` (formerly "OAuth consent screen") → **Get started**.
+2. **App information:** App name `Fealty`, User support email: your email. **Next**.
+3. **Audience:** **External**. **Next**.
+4. **Contact information:** your email. **Next** → tick the user data policy → **Continue** →
+   **Create**.
+5. Left menu → **Branding**. Fill in these fields, then **Save** at the bottom:
    - Application home page: `https://oterocrrll.github.io/fealty/`
    - Application privacy policy link: `https://oterocrrll.github.io/fealty/privacy.html`
    - Application terms of service link (if asked): `https://oterocrrll.github.io/fealty/`
-   - Authorized domains: `oterocrrll.github.io`
+   - Authorized domains → **Add domain**: `oterocrrll.github.io`
 
-   These are Fealty's public pages. They describe the software, so they are valid for your copy too:
-   your data stays on your computer.
-6. Left menu → **Audience** → **Publish app** → confirm. The status must become **In production**.
-   - Why: in "Testing" mode, Google expires the login after 7 days.
-   - If you already connected Fealty while in Testing, press **Disconnect** and **Connect with Google** once
-     on the "Status & channels" page: logins given in Testing keep expiring.
-   - In `.env` (step 5), add `FEALTY_GOOGLE__TESTING_TOKEN_DAYS=0`, so the sidebar doesn't count down 7 days.
-   - Google will say the app is not verified. That is expected for a personal app: you will see a warning when logging in (step 6).
-   - Do **not** submit the app for verification.
+   These are Fealty's public pages. They describe the software, so they are valid for your copy
+   too: your data stays on your computer.
+6. Left menu → **Audience** → **Publish app** → **Confirm**. "Publishing status" must say
+   **In production**.
+   - Why: in "Testing" mode Google ends the login every 7 days.
+   - Google may say the app needs verification. **Don't submit it for verification**: it isn't
+     needed for your own use. You will just see a warning when you log in (step 6).
+   - If Google doesn't let you publish, Fealty still works: you will log in again about once a
+     week, and the sidebar warns you a day before.
 
 ## 4. Create the OAuth client
 
 1. Left menu → **Clients** → **Create client**.
 2. Application type: **Web application**. Name: `Fealty local`.
-3. **Authorised redirect URIs** → **Add URI**: `http://127.0.0.1:8000/auth/callback` (exactly like this).
-4. **Create**. Copy the **Client ID** and the **Client secret**. Google only shows the secret in full now; you can create a new one later if you lose it.
+3. **Authorised redirect URIs** → **Add URI** → paste exactly:
 
-## 5. Put the values in `.env`
+   ```
+   http://127.0.0.1:8000/auth/callback
+   ```
 
-Open `.env` in the project folder (with Notepad, for example) and fill in:
+   (Fealty's Setup page shows this address with a **Copy** button. If you changed the port in
+   `config.toml`, use the address the Setup page shows.)
+4. **Create**. A window shows the **Client ID** and the **Client secret**. Keep it open for step 5.
+   (If you close it, open the client again from **Clients**; you can add a new secret there.)
 
-```
-FEALTY_GOOGLE__CLIENT_ID=<the Client ID>
-FEALTY_GOOGLE__CLIENT_SECRET=<the Client secret>
-```
+## 5. Paste the values into Fealty
 
-`FEALTY_GOOGLE__TOKEN_KEY` encrypts your stored Google login. If it is empty, generate one:
+1. Start Fealty (desktop shortcut, or `uv run fealty`) and open http://127.0.0.1:8000. The first
+   time, it opens the **Setup page** by itself.
+2. Step 2 of the Setup page: paste the **Client ID** and the **Client secret** → **Save**.
 
-```
-uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-```
-
-Once set, don't change it: if it changes, you will just have to log in again. Never share `.env` or paste it into a chat.
+Fealty writes them to the `.env` file in its folder, makes the key that encrypts your Google
+login, and starts using them straight away. Never share `.env` or paste it into a chat.
 
 ## 6. Connect
 
-1. Start the app (`uv run fealty`) and open http://127.0.0.1:8000.
-2. **Connect with Google** → choose your account.
-3. Warning "Google hasn't verified this app" → **Advanced** → **Go to Fealty (unsafe)**. It is your own app.
-4. Allow "View your YouTube account". You come back to Fealty, and your channels appear after a few seconds (reload the page).
+1. Setup page, step 3 → **Connect with Google** → choose your account.
+2. Warning "Google hasn't verified this app" → **Advanced** → **Go to Fealty (unsafe)**. It is
+   your own app.
+3. Allow "View your YouTube account" (read-only). You come back to Fealty, which starts reading
+   your channels: the first full download takes a few minutes.
+4. On the Setup page:
+   - step 4 turns green when your subscriptions have been read;
+   - if you published the app (step 3.6 here), press **My project is "In production"** in step 5,
+     so the sidebar stops counting down 7 days. If you had connected while still in Testing, press
+     **Disconnect** and **Connect with Google** once on the "Status & channels" page: logins given
+     in Testing keep expiring.
 
 ## 7. API key for comments (optional)
 
-The login above can only read with "View your YouTube account", and Google doesn't let that permission read comments (it would take one that can also edit and delete). Comments are public, so Fealty reads them with a simple API key instead. The key gives no access to your account.
+The login above can only *read* your account, and Google doesn't let that permission read
+comments (it would take one that can also edit and delete). Comments are public, so Fealty reads
+them with a simple API key instead. The key gives no access to your account.
 
-1. Google Cloud console, same project → **APIs & Services** → **Credentials** → **Create credentials** → **API key**.
-2. Click the new key → **API restrictions** → **Restrict key** → tick only **YouTube Data API v3** → **Save**. (So the key can't be used for anything else.)
-3. Add it to `.env` and restart Fealty:
+1. Google Cloud, same project → search bar → `Credentials` → **Create credentials** → **API key**.
+2. Open the new key → **API restrictions** → **Restrict key** → tick only
+   **YouTube Data API v3** → **Save**. (So the key can't be used for anything else.)
+3. Copy the key → Fealty's Setup page, step 6 → paste it → **Save and test**. Fealty tries it with
+   one cheap call and says whether it works, or what to change.
 
-```
-FEALTY_GOOGLE__API_KEY=<the key>
-```
-
-It uses the same free quota as the rest: about 1 unit per 20 comments. No billing account is needed.
+It uses the same free quota as the rest: about 1 unit per 20 comments. No billing account is
+needed.
 
 ## Troubleshooting
 
-- `redirect_uri_mismatch`: the URI in step 4.3 must be exactly `http://127.0.0.1:8000/auth/callback`, and you must open the app at `127.0.0.1`, not `localhost`.
-- "The Google connection stopped working": log in again. The log file `logs/fealty.log` has a line `google refresh token rejected` with the token's age; please report it.
+The Setup page explains most problems. A few that only Google shows:
+
+- **`redirect_uri_mismatch`** (on Google's page, while logging in): the redirect URI of step 4.3 is
+  missing or different. It must be exactly the one the Setup page shows, and you must open Fealty
+  at `127.0.0.1`, not `localhost`.
+- **"Access blocked: Fealty has not completed the Google verification process"**: the app is in
+  Testing and your account is not a test user. Publish it (step 3.6), or add your email under
+  **Audience** → **Test users**.
+- **"The Google connection stopped working"**: log in again. The log file `logs/fealty.log` has a
+  line `google refresh token rejected` with the token's age; please report it.
+
+## Without the Setup page
+
+Everything the Setup page saves can also be written by hand in `.env` (see `.env.example`), and
+Fealty must then be restarted.

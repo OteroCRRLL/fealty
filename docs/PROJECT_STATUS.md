@@ -50,6 +50,8 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 
 ## Open questions
 
+- Phase 9b (setup): Setup page at `/setup` done 2026-12-05, waiting for the owner's approval. Guide option (a): text only, no screenshots of Google Cloud for now.
+
 - Phase 9a (7-day login): GitHub Pages live 2026-12-05 (`https://oterocrrll.github.io/fealty/`, `privacy.html`). Owner set the project to "In production" with those URLs and reconnected on 2026-12-05 11:31 UTC (`FEALTY_GOOGLE__TESTING_TOKEN_DAYS=0` in the owner's `.env`). **Check on or after 2026-12-13**: still connected without a new login (`google refresh token rejected` absent from `logs/fealty.log`)? If yes, change the default `testing_token_days` to 0 and simplify the README note.
 - YouTube developer policies may require refreshing or deleting stored API data after some time (a 30-day rule is mentioned in secondary sources; unverified). Fealty keeps old video details indefinitely; check the primary policy before inviting other users, and add a periodic refresh if needed. The privacy page describes the current behaviour only.
 - YouTube policies ask for the privacy policy to be easy to reach at all times: add a "Privacy" link in the app (sidebar footer) once the page is live.

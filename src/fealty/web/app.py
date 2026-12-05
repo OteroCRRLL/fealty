@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import logging
 import re
+import secrets
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -19,14 +20,15 @@ from fastapi import BackgroundTasks, FastAPI, Form, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import func, select
+from pydantic import SecretStr
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from fealty import __version__, db, overrides
 from fealty.catalog import RssClient, channel_stats
 from fealty.clock import Clock, utcnow
 from fealty.comments import ORDER_TOP, REASON_DISABLED, CommentService
-from fealty.config import Settings
+from fealty.config import Settings, load_settings
 from fealty.feed import SessionFilters
 from fealty.feed_service import (
     FeedNotFoundError,
@@ -50,8 +52,27 @@ from fealty.google_auth import (
 )
 from fealty.guests import GuestService
 from fealty.library import LibraryService, UnknownVideoError
-from fealty.models import DEFAULT_USER_ID, Channel, Subscription, Video
+from fealty.models import DEFAULT_USER_ID, Channel, OAuthToken, Subscription, Video
 from fealty.quota import QuotaBudgetExceededError, QuotaTracker
+from fealty.setup import (
+    API_LIBRARY_URL,
+    AUDIENCE_URL,
+    CREDENTIALS_URL,
+    ENV_API_KEY,
+    ENV_CLIENT_ID,
+    ENV_CLIENT_SECRET,
+    ENV_TESTING_TOKEN_DAYS,
+    ENV_TOKEN_KEY,
+    KeyCheck,
+    api_disabled_in,
+    api_key_problem,
+    check_api_key,
+    client_id_problem,
+    client_secret_problem,
+    is_valid_token_key,
+    new_token_key,
+    update_env_file,
+)
 from fealty.sync import (
     KIND_CATALOG,
     KIND_GUESTS,
@@ -94,6 +115,13 @@ NOTICES: dict[str, tuple[str, str]] = {
     "settings_invalid": ("bad", "Some values are not valid. Nothing was saved."),
     "unknown_channel": ("bad", "Unknown channel."),
     "quota": ("bad", "Daily API quota reached. It resets at midnight Pacific Time."),
+}
+
+# Messages of the Setup page. Only these keys are accepted from the URL.
+SETUP_NOTICES: dict[str, tuple[str, str]] = {
+    "google_saved": ("ok", "Saved. Now connect with Google (step 3)."),
+    "already_configured": ("warn", "Google is already set up. To change it, edit .env."),
+    "published_saved": ("ok", "Noted: no more 7-day countdown in the sidebar."),
 }
 
 
@@ -239,6 +267,17 @@ def create_app(
     def is_connected() -> bool:
         return google is not None and google.store.status().connected
 
+    scheduler_task: asyncio.Task[None] | None = None
+
+    def ensure_scheduler() -> None:
+        """Start the background syncs once Google is set up (at startup or from the Setup page)."""
+        nonlocal scheduler_task
+        if google is None or not start_scheduler or scheduler_task is not None:
+            return
+        scheduler_task = asyncio.create_task(
+            scheduler_loop(google.sync, settings.sync.scheduler_tick_seconds, is_connected)
+        )
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         db.upgrade_to_head(engine)
@@ -252,16 +291,12 @@ def create_app(
                 "google": google_problem or "configured",
             },
         )
-        task = None
-        if google is not None and start_scheduler:
-            task = asyncio.create_task(
-                scheduler_loop(google.sync, settings.sync.scheduler_tick_seconds, is_connected)
-            )
+        ensure_scheduler()
         yield
-        if task is not None:
-            task.cancel()
+        if scheduler_task is not None:
+            scheduler_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
-                await task
+                await scheduler_task
         if own_http:
             http_client.close()
         engine.dispose()
@@ -357,8 +392,11 @@ def create_app(
         }
         return templates.TemplateResponse(request, "status.html", context)
 
-    @app.get("/", response_class=HTMLResponse)
-    def feed_page(request: Request) -> HTMLResponse:
+    @app.get("/", response_class=HTMLResponse, response_model=None)
+    def feed_page(request: Request) -> Response:
+        if google is None:
+            # First run (or a broken .env): the Setup page explains what is missing.
+            return RedirectResponse("/setup", status_code=303)
         shelf = settings.player.shelf_size
         context = {
             "connected": is_connected(),
@@ -506,9 +544,8 @@ def create_app(
                 if exc.reason == REASON_DISABLED:
                     context["problem"] = "Comments are turned off for this video."
                 elif exc.reason == REASON_NO_API_KEY:
-                    context["problem"] = (
-                        "Comments need a Google API key: see docs/setup-google.md, step 7."
-                    )
+                    context["problem"] = "Comments need a Google API key: add one on the "
+                    context["problem_link"] = ("/setup#api-key", "Setup page")
                 else:
                     log.warning("comments failed", extra={"video_id": video_id, "error": str(exc)})
                     context["problem"] = "Couldn't load the comments."
@@ -747,6 +784,141 @@ def create_app(
             return redirect("sync_running")
         background.add_task(_run_quietly, google.sync.check_new_uploads, "manual")
         return redirect("rss_started")
+
+    # --- Setup page -------------------------------------------------------------------------
+    # Writes Google values to .env. Two guards against other websites driving it from the
+    # browser: the Host must be this computer's own address (no DNS tricks), and every form
+    # carries a random token that only pages served by this app know.
+    setup_token = secrets.token_urlsafe(32)
+    local_hosts = {
+        f"{host}:{settings.server.port}"
+        for host in ("127.0.0.1", "localhost", settings.server.host)
+    }
+
+    def setup_allowed(request: Request, token: str | None = None) -> bool:
+        if request.headers.get("host", "") not in local_hosts:
+            return False
+        return token is None or secrets.compare_digest(token, setup_token)
+
+    def setup_context(
+        problem: str | None = None, key_check: KeyCheck | None = None, notice: str | None = None
+    ) -> dict[str, object]:
+        g = settings.google
+        conn = google.store.status() if google else None
+        subs_run = google.sync.last_run(KIND_SUBSCRIPTIONS) if google else None
+        api_disabled = bool(
+            subs_run and subs_run.status == "error" and api_disabled_in(subs_run.summary)
+        )
+        return {
+            "notice": SETUP_NOTICES.get(notice or ""),
+            "problem": problem,
+            "key_check": key_check,
+            "token": setup_token,
+            "configured": google is not None,
+            "google_problem": google_problem,
+            "client_id": g.client_id,
+            "redirect_uri": settings.oauth_redirect_uri,
+            "connection": conn,
+            "subs_run": subs_run,
+            "api_disabled": api_disabled,
+            "published": g.testing_token_days == 0,
+            "has_api_key": bool(g.api_key.get_secret_value()),
+            "guide_url": settings.about.setup_guide_url,
+            "api_library_url": API_LIBRARY_URL,
+            "credentials_url": CREDENTIALS_URL,
+            "audience_url": AUDIENCE_URL,
+            "env_path": str(settings.env_path),
+        }
+
+    def render_setup(request: Request, status_code: int = 200, **kwargs: object) -> HTMLResponse:
+        return templates.TemplateResponse(
+            request,
+            "setup.html",
+            setup_context(**kwargs),
+            status_code=status_code,  # type: ignore[arg-type]
+        )
+
+    def reload_google() -> None:
+        """Read .env again and start the Google services, without restarting the app."""
+        nonlocal google, google_problem, comments
+        fresh = load_settings(settings.config_file, env_file=settings.env_path)
+        settings.google = fresh.google
+        google, google_problem = _build_google(
+            settings, sessions, http_client, quota, clock, guests
+        )
+        comments = (
+            CommentService(google.youtube, sessions, settings.comments, clock) if google else None
+        )
+        app.state.google = google
+        ensure_scheduler()
+
+    forbidden = HTMLResponse(
+        "Open Fealty at its own address (http://127.0.0.1:...) to use the Setup page.",
+        status_code=403,
+    )
+
+    @app.get("/setup", response_class=HTMLResponse)
+    def setup_page(request: Request, notice: str | None = None) -> HTMLResponse:
+        if not setup_allowed(request):
+            return forbidden
+        return render_setup(request, notice=notice)
+
+    @app.post("/setup/google", response_model=None)
+    async def setup_google(
+        request: Request,
+        token: Annotated[str, Form()] = "",
+        client_id: Annotated[str, Form()] = "",
+        client_secret: Annotated[str, Form()] = "",
+    ) -> Response:
+        if not setup_allowed(request, token):
+            return forbidden
+        if google is not None:
+            return RedirectResponse("/setup?notice=already_configured", status_code=303)
+        client_id = client_id.strip()
+        # Left empty: keep the secret already in .env, if any (it is never shown back).
+        client_secret = client_secret.strip() or settings.google.client_secret.get_secret_value()
+        problem = client_id_problem(client_id) or client_secret_problem(client_secret)
+        if problem:
+            return render_setup(request, status_code=400, problem=problem)
+        values = {ENV_CLIENT_ID: client_id, ENV_CLIENT_SECRET: client_secret}
+        if not is_valid_token_key(settings.google.token_key.get_secret_value()):
+            values[ENV_TOKEN_KEY] = new_token_key()
+            # A login saved with another key can't be read any more.
+            with sessions.begin() as s:
+                s.execute(delete(OAuthToken))
+        update_env_file(settings.env_path, values)
+        reload_google()
+        log.info("google set up from the setup page", extra={"ok": google is not None})
+        return RedirectResponse("/setup?notice=google_saved#connect", status_code=303)
+
+    @app.post("/setup/api-key", response_class=HTMLResponse)
+    def setup_api_key(
+        request: Request,
+        token: Annotated[str, Form()] = "",
+        api_key: Annotated[str, Form()] = "",
+    ) -> HTMLResponse:
+        if not setup_allowed(request, token):
+            return forbidden
+        api_key = api_key.strip()
+        problem = api_key_problem(api_key)
+        if problem:
+            return render_setup(request, status_code=400, problem=problem)
+        result = check_api_key(http_client, quota, api_key)
+        if not result.ok and not result.unknown:
+            return render_setup(request, status_code=400, key_check=result)
+        update_env_file(settings.env_path, {ENV_API_KEY: api_key})
+        settings.google.api_key = SecretStr(api_key)
+        if google is not None:
+            google.youtube.set_api_key(api_key)
+        return render_setup(request, key_check=result)
+
+    @app.post("/setup/published", response_model=None)
+    def setup_published(request: Request, token: Annotated[str, Form()] = "") -> Response:
+        if not setup_allowed(request, token):
+            return forbidden
+        update_env_file(settings.env_path, {ENV_TESTING_TOKEN_DAYS: "0"})
+        settings.google.testing_token_days = 0
+        return RedirectResponse("/setup?notice=published_saved#publish", status_code=303)
 
     return app
 
