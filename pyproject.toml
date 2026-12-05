@@ -1,6 +1,6 @@
 [project]
 name = "fealty"
-version = "0.2.0"
+version = "0.3.0"
 description = "A loyal player for your YouTube subscriptions: a fair, random feed of the channels you follow."
 readme = "README.md"
 requires-python = ">=3.14"
