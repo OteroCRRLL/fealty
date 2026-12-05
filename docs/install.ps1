@@ -127,6 +127,30 @@ try {
     Pop-Location
 }
 
+# --- Port ---------------------------------------------------------------------------------------
+# Fealty uses port 8000 unless .env says otherwise. If another program already has it and this copy
+# isn't connected to Google yet (Google's login is tied to the port), pick a free port and save it
+# in .env, before the Setup page shows the address to give Google.
+$envFile = Join-Path $dir ".env"
+$envText = if (Test-Path $envFile) { Get-Content $envFile -Raw } else { "" }
+$port = 8000
+if ($envText -match '(?m)^\s*FEALTY_SERVER__PORT\s*=\s*"?(\d+)') {
+    $port = [int]$Matches[1]
+} elseif ($envText -notmatch '(?m)^\s*FEALTY_GOOGLE__CLIENT_ID\s*=\s*\S') {
+    function Test-PortTaken($p) {
+        $null -ne (Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue)
+    }
+    if (Test-PortTaken $port) {
+        $free = $port + 1
+        while ($free -lt $port + 100 -and (Test-PortTaken $free)) { $free++ }
+        Write-Step "Port $port is used by another program: Fealty will use port $free"
+        $line = "FEALTY_SERVER__PORT=$free"
+        if ($envText -and -not $envText.EndsWith("`n")) { $line = "`n$line" }
+        [IO.File]::AppendAllText($envFile, "$line`n")
+        $port = $free
+    }
+}
+
 # --- 5. Shortcut and start ----------------------------------------------------------------------
 if ($noStart) {
     Write-Host "`nFealty is installed in $dir." -ForegroundColor Green
@@ -140,7 +164,7 @@ powershell @startArgs
 
 Write-Host @"
 
-Fealty is installed in $dir and running at http://127.0.0.1:8000
+Fealty is installed in $dir and running at http://127.0.0.1:$port
 - Next: follow the Setup page that just opened (about 15 minutes, once).
 - Next time, use the "Fealty" shortcut on your desktop.
 - To update, run the same command again: your data is kept.

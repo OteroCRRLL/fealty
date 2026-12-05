@@ -32,6 +32,8 @@ HEAD_REVISION = db.head_revision()
 def test_health_reports_db_ok_and_head_revision(settings: Settings) -> None:
     with TestClient(create_app(settings), base_url=LOCAL) as client:
         body = client.get("/health").json()
+    # The desktop shortcut uses "app" to tell Fealty from another program on the same port.
+    assert body["app"] == "fealty"
     assert body["db_ok"] is True
     assert body["db_revision"] == HEAD_REVISION
     assert body["google"] == "missing"

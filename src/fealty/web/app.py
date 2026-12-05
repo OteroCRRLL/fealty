@@ -458,7 +458,8 @@ def create_app(
 
     @app.get("/health")
     def health() -> dict[str, object]:
-        return status()
+        # "app" lets the desktop shortcut tell Fealty from another program on the same port.
+        return {"app": "fealty", **status()}
 
     @app.get("/status", response_class=HTMLResponse)
     def status_page(request: Request, notice: str | None = None) -> HTMLResponse:

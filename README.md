@@ -101,6 +101,9 @@ Everything else is configured in `config.toml`.
 - **30-day limit:** YouTube's rules let apps keep video details for 30 days at most, so Fealty
   quietly re-reads them in small batches (about 50 units a day). If Fealty can't reach YouTube for
   30 days, it deletes those details and downloads them again when you reconnect.
+- **Port 8000 taken?** Fealty runs at `http://127.0.0.1:8000`. If another program already uses that
+  port, the installer picks a free one for a new copy (8001, …) and the Setup page shows the right
+  address for Google. If it happens later, the desktop shortcut tells you which line to add to `.env`.
 - **On your phone:** set a PIN in Settings and follow [docs/phone.md](docs/phone.md) (Tailscale,
   free; the PC stays on with Fealty open).
 - Fealty is a personal project, not affiliated with YouTube or Google.

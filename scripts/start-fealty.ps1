@@ -40,30 +40,56 @@ if (Test-Path $envFile) {
 }
 $url = "http://${serverHost}:${port}"
 
+function Show-Problem($text) {
+    if ($NoBrowser) { Write-Error $text; exit 1 }
+    Add-Type -AssemblyName PresentationFramework
+    [System.Windows.MessageBox]::Show($text, "Fealty") | Out-Null
+    exit 1
+}
+
+# True only if Fealty itself answers (another program may use the same port).
 function Test-Fealty {
     try {
         $response = Invoke-WebRequest -Uri "$url/health" -UseBasicParsing -TimeoutSec 2
-        return $response.StatusCode -eq 200
+        $health = $response.Content | ConvertFrom-Json
+        # "app" since 0.3.1; db_revision for older copies.
+        return ($health.app -eq "fealty") -or ($null -ne $health.db_revision)
     } catch {
         return $false
     }
 }
 
+# Something else is listening on the port (on any address).
+function Test-PortTaken {
+    $listening = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    return $null -ne $listening
+}
+
 if (-not (Test-Fealty)) {
+    if (Test-PortTaken) {
+        # Suggest the first free port after it.
+        $next = $port + 1
+        while ($next -lt $port + 100 -and (Get-NetTCPConnection -LocalPort $next -State Listen -ErrorAction SilentlyContinue)) { $next++ }
+        Show-Problem (@(
+            "Another program is using port $port, so Fealty can't start there.",
+            "",
+            "To use another port, add this line to $root\.env (create the file if it doesn't exist):",
+            "FEALTY_SERVER__PORT=$next",
+            "",
+            "If you already connected Google, also add http://127.0.0.1:$next/auth/callback to your OAuth",
+            "client's Authorized redirect URIs in Google Cloud (Fealty's Setup page shows it)."
+        ) -join "`n")
+    }
     $exe = Join-Path $root ".venv\Scripts\fealty.exe"
     if (-not (Test-Path $exe)) {
-        Add-Type -AssemblyName PresentationFramework
-        [System.Windows.MessageBox]::Show("Fealty is not installed in $root (missing .venv). Run 'uv sync' there first.", "Fealty") | Out-Null
-        exit 1
+        Show-Problem "Fealty is not installed in $root (missing .venv). Run 'uv sync' there first."
     }
     # The console window shows the app's log; it starts minimized. Closing it stops Fealty.
     Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "title Fealty && `"$exe`"" -WorkingDirectory $root -WindowStyle Minimized
     $deadline = (Get-Date).AddSeconds($StartupTimeoutSeconds)
     while (-not (Test-Fealty)) {
         if ((Get-Date) -gt $deadline) {
-            Add-Type -AssemblyName PresentationFramework
-            [System.Windows.MessageBox]::Show("Fealty did not start within $StartupTimeoutSeconds seconds. See $root\logs\fealty.log", "Fealty") | Out-Null
-            exit 1
+            Show-Problem "Fealty did not start within $StartupTimeoutSeconds seconds. See $root\logs\fealty.log"
         }
         Start-Sleep -Milliseconds 500
     }
