@@ -85,6 +85,9 @@
             {% if sb.last_sync %}Synced {{ sb.last_sync | ago }}{% else %}Not synced yet{% endif %}
             {% if sb.renew_days is not none and sb.renew_days >= 2 %} · login {{ sb.renew_days | round | int }}d left{% endif %}
           </div>
+          <div class="side-links small">
+            <a href="{{ sb.privacy_url }}" target="_blank" rel="noopener">Privacy</a> · <a href="{{ sb.home_url }}" target="_blank" rel="noopener">About Fealty</a>
+          </div>
         </div>
       </footer>
     </aside>

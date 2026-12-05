@@ -179,6 +179,7 @@ Filters are per browser tab, kept in sessionStorage and sent with every feed req
   - a status footer: API quota used today, last sync, days left on the Google login, and a warning when Google needs a new login.
   It folds to an icon strip; the choice is kept in `localStorage`. Its data comes from `sidebar()` in `web/app.py`, a template global.
 - **Channel filter:** clicking a channel in the sidebar shows only that channel's videos, as a third session filter (`SessionFilters.channel`, `channel=` on `/feed/*`). Like the other filters, switching it on or off releases the feed on screen (`release=`), so no video is used up; only a manual Refresh uses them up. Clicked from another page, the link is `/?channel=<id>`: the feed page first shows the feed on screen, then switches, so that feed is released too.
+- **Privacy link:** the sidebar footer links to the public privacy policy and home page (`[about]` in `config.toml`, served by GitHub Pages from `docs/`). YouTube's developer policies ask for the privacy policy to be reachable at all times.
 - **Google login days:** while the OAuth app is in Testing mode Google ends the login 7 days after it was given (`[google] testing_token_days`; 0 when the app is published).
 
 

@@ -150,6 +150,9 @@ header.top .spacer { flex: 1; }
 .side-status .bar { height: 3px; margin: .35rem 0 .45rem; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
 .side-status .bar span { display: block; height: 100%; background: var(--violet); }
 .side-status .small { font-size: .72rem; }
+.side-links { margin-top: .35rem; color: var(--muted); }
+.side-links a { color: var(--muted); }
+.side-links a:hover { color: var(--violet-text); }
 .side-alert {
   display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .6rem;
   padding: .4rem .5rem; border: 1px solid rgba(255, 200, 87, .4); border-radius: var(--radius-sm);

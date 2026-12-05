@@ -154,6 +154,14 @@ class PlayerSettings(BaseModel):
     shelf_size: int = Field(default=8, ge=1, le=50)
 
 
+class AboutSettings(BaseModel):
+    """Fealty's public pages (GitHub Pages). YouTube's policies ask for the privacy policy to be
+    reachable from the app at all times; the same URLs go in the Google project's branding."""
+
+    home_url: str = "https://oterocrrll.github.io/fealty/"
+    privacy_url: str = "https://oterocrrll.github.io/fealty/privacy.html"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="FEALTY_",
@@ -174,6 +182,7 @@ class Settings(BaseSettings):
     guests: GuestSettings = GuestSettings()
     filters: FilterSettings = FilterSettings()
     comments: CommentSettings = CommentSettings()
+    about: AboutSettings = AboutSettings()
 
     @property
     def oauth_redirect_uri(self) -> str:

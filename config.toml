@@ -61,6 +61,11 @@ long_min_minutes = 40   # Session filter "Long": over 40 minutes ("Medium" is in
 [comments]
 page_size = 20  # Comments per page on the video page; each page costs 1 API unit.
 
+[about]
+# Fealty's public pages: the sidebar links to the privacy policy (YouTube's policies ask for it).
+home_url = "https://oterocrrll.github.io/fealty/"
+privacy_url = "https://oterocrrll.github.io/fealty/privacy.html"
+
 [logging]
 dir = "logs"
 file_name = "fealty.log"

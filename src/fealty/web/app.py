@@ -221,6 +221,8 @@ def create_app(
             "needs_reconnect": bool(conn and conn.needs_reconnect),
             "connected": bool(conn and conn.connected),
             "renew_days": renew_days,
+            "home_url": settings.about.home_url,
+            "privacy_url": settings.about.privacy_url,
         }
 
     templates.env.globals["sidebar"] = sidebar
