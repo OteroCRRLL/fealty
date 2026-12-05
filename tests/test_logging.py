@@ -5,8 +5,8 @@ import logging
 
 import pytest
 
-from mytube.config import Settings
-from mytube.logging_setup import setup_logging
+from fealty.config import Settings
+from fealty.logging_setup import setup_logging
 
 pytestmark = pytest.mark.usefixtures("_restore_root_logger")
 
@@ -20,11 +20,11 @@ def _read_lines(settings: Settings) -> list[dict[str, object]]:
 
 def test_writes_json_lines_with_extra_fields(settings: Settings) -> None:
     setup_logging(settings.logging)
-    logging.getLogger("mytube.test").info("hello", extra={"units": 3, "endpoint": "x"})
+    logging.getLogger("fealty.test").info("hello", extra={"units": 3, "endpoint": "x"})
     entry = _read_lines(settings)[-1]
     assert entry["msg"] == "hello"
     assert entry["level"] == "INFO"
-    assert entry["logger"] == "mytube.test"
+    assert entry["logger"] == "fealty.test"
     assert entry["units"] == 3
     assert entry["endpoint"] == "x"
     assert "ts" in entry
@@ -35,7 +35,7 @@ def test_exceptions_are_logged(settings: Settings) -> None:
     try:
         raise ValueError("boom")
     except ValueError:
-        logging.getLogger("mytube.test").exception("failed")
+        logging.getLogger("fealty.test").exception("failed")
     entry = _read_lines(settings)[-1]
     assert "ValueError: boom" in str(entry["exc"])
 
@@ -49,5 +49,5 @@ def test_alembic_info_noise_is_silenced(settings: Settings) -> None:
 def test_setup_twice_does_not_duplicate_lines(settings: Settings) -> None:
     setup_logging(settings.logging)
     setup_logging(settings.logging)
-    logging.getLogger("mytube.test").info("once")
+    logging.getLogger("fealty.test").info("once")
     assert [e["msg"] for e in _read_lines(settings)].count("once") == 1

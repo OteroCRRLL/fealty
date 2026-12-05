@@ -1,12 +1,12 @@
-# MyTube configuration. Secrets do NOT go here: they go in .env (see .env.example).
-# Any value can be overridden with an environment variable, e.g. MYTUBE_SERVER__PORT=9000.
+# Fealty configuration. Secrets do NOT go here: they go in .env (see .env.example).
+# Any value can be overridden with an environment variable, e.g. FEALTY_SERVER__PORT=9000.
 
 [server]
 host = "127.0.0.1"   # Only reachable from this PC.
 port = 8000
 
 [database]
-path = "data/mytube.db"
+path = "data/fealty.db"
 
 [google]
 # client_id, client_secret and token_key live in .env (see .env.example).
@@ -63,7 +63,7 @@ page_size = 20  # Comments per page on the video page; each page costs 1 API uni
 
 [logging]
 dir = "logs"
-file_name = "mytube.log"
+file_name = "fealty.log"
 level = "INFO"
 max_bytes = 5_000_000   # Rotate the log file at ~5 MB.
 backup_count = 5        # Keep this many rotated files.

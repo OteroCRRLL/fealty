@@ -5,8 +5,8 @@ from pathlib import Path
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 
-import mytube.models  # noqa: F401 - registers tables
-from mytube import db
+import fealty.models  # noqa: F401 - registers tables
+from fealty import db
 
 
 def test_migrations_match_models(tmp_path: Path) -> None:

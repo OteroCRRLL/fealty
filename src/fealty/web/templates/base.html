@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}Fealty{% endblock %}</title>
+  <link rel="icon" href="/static/favicon.png">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <script>
+    // Apply the folded sidebar before the page is drawn (no flicker).
+    if (localStorage.getItem("fealty-sidebar") === "folded") document.body.classList.add("sidebar-folded");
+  </script>
+  <header class="top">
+    <button id="sidebar-toggle" type="button" class="btn icon ghost" aria-label="Fold or unfold the sidebar" aria-controls="sidebar">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <a class="logo" href="/" aria-label="Fealty: back to the feed">{% include "logo.html" %}</a>
+    {% block header_left %}{% endblock %}
+    <span class="spacer"></span>
+    {% block header_right %}{% endblock %}
+  </header>
+
+  {% set sb = sidebar() %}
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+      <nav class="side-nav" aria-label="Pages">
+        {% set icons = {
+          "/": '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
+          "/library": '<path d="M6 3h12v18l-6-4-6 4z"/>',
+          "/settings": '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+          "/status": '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+        } %}
+        {% for href, label in [("/", "Feed"), ("/library", "Library"), ("/settings", "Settings"), ("/status", "Status & channels")] %}
+          <a class="side-link" href="{{ href }}" title="{{ label }}"{% if request.url.path == href %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">{{ icons[href] | safe }}</svg>
+            <span class="label">{{ label }}</span>
+          </a>
+        {% endfor %}
+      </nav>
+
+      {% block sidebar_filters %}{% endblock %}
+
+      {% if sb.channels %}
+        <section class="side-section channels" aria-label="Your channels">
+          <h3 class="side-title"><span class="label">Channels</span><span class="count label">{{ sb.channels | length }}</span></h3>
+          <ul class="side-channels">
+            {% for c in sb.channels %}
+              <li>
+                <a class="side-channel" href="/?channel={{ c.channel_id }}" data-channel="{{ c.channel_id }}" data-title="{{ c.title }}"
+                   title="{{ c.title }}{% if c.has_new %} · new videos{% endif %}">
+                  <span class="avatar">
+                    {% if c.thumbnail_url %}<img src="{{ c.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}{{ c.title[:1] }}{% endif %}
+                    {% if c.has_new %}<span class="dot" aria-label="new videos"></span>{% endif %}
+                  </span>
+                  <span class="label name">{{ c.title }}</span>
+                  {% if c.boosted %}<span class="label boost" title="Boosted">★</span>{% endif %}
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <footer class="side-status">
+        {% if sb.google_problem or sb.needs_reconnect %}
+          <a class="side-alert" href="/status" title="Google connection">
+            <span class="label">{% if sb.needs_reconnect %}Google login expired: reconnect{% else %}Google not set up{% endif %}</span>
+            <span class="alert-dot" aria-hidden="true"></span>
+          </a>
+        {% elif sb.renew_days is not none and sb.renew_days < 2 %}
+          <a class="side-alert" href="/status" title="In Testing mode Google asks to log in again every few days">
+            <span class="label">Google login ends {% if sb.renew_days < 1 %}today{% else %}tomorrow{% endif %}</span>
+            <span class="alert-dot" aria-hidden="true"></span>
+          </a>
+        {% endif %}
+        <div class="label">
+          <div class="quota" title="YouTube API units used today (resets at midnight Pacific Time)">
+            <span>Quota</span><span>{{ sb.quota_used }} / {{ sb.quota_budget }}</span>
+          </div>
+          <div class="bar"><span style="width: {{ [100 * sb.quota_used / (sb.quota_budget or 1), 100] | min | round(1) }}%"></span></div>
+          <div class="muted small">
+            {% if sb.last_sync %}Synced {{ sb.last_sync | ago }}{% else %}Not synced yet{% endif %}
+            {% if sb.renew_days is not none and sb.renew_days >= 2 %} · login {{ sb.renew_days | round | int }}d left{% endif %}
+          </div>
+        </div>
+      </footer>
+    </aside>
+
+    <div class="content">
+      {% block body %}{% endblock %}
+    </div>
+  </div>
+
+  <script>
+    document.getElementById("sidebar-toggle").addEventListener("click", () => {
+      const folded = document.body.classList.toggle("sidebar-folded");
+      localStorage.setItem("fealty-sidebar", folded ? "folded" : "open");
+    });
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

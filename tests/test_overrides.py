@@ -5,9 +5,9 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from mytube import overrides
-from mytube.config import Settings
-from mytube.web.app import create_app
+from fealty import overrides
+from fealty.config import Settings
+from fealty.web.app import create_app
 
 
 def test_parse_form_handles_percentages_and_commas() -> None:

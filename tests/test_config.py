@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from mytube.config import load_settings
+from fealty.config import load_settings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,7 +29,7 @@ def test_toml_values_are_loaded(tmp_path: Path) -> None:
 def test_env_var_overrides_toml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = tmp_path / "c.toml"
     cfg.write_text("[server]\nport = 9123\nhost = '127.0.0.1'\n", encoding="utf-8")
-    monkeypatch.setenv("MYTUBE_SERVER__PORT", "9999")
+    monkeypatch.setenv("FEALTY_SERVER__PORT", "9999")
     s = load_settings(cfg, env_file=tmp_path / "nope.env")
     assert s.server.port == 9999
     # Other keys of the same section must survive the partial override.
@@ -40,7 +40,7 @@ def test_dotenv_overrides_toml(tmp_path: Path) -> None:
     cfg = tmp_path / "c.toml"
     cfg.write_text("[server]\nport = 9123\n", encoding="utf-8")
     env = tmp_path / ".env"
-    env.write_text("MYTUBE_SERVER__PORT=9555\n", encoding="utf-8")
+    env.write_text("FEALTY_SERVER__PORT=9555\n", encoding="utf-8")
     assert load_settings(cfg, env_file=env).server.port == 9555
 
 
@@ -54,7 +54,7 @@ def test_invalid_value_is_rejected(tmp_path: Path) -> None:
 def test_config_file_from_env_var(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = tmp_path / "other.toml"
     cfg.write_text("[server]\nport = 8111\n", encoding="utf-8")
-    monkeypatch.setenv("MYTUBE_CONFIG", str(cfg))
+    monkeypatch.setenv("FEALTY_CONFIG", str(cfg))
     assert load_settings(env_file=tmp_path / "nope.env").server.port == 8111
 
 

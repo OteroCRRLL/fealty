@@ -6,10 +6,10 @@ import respx
 from cryptography.fernet import Fernet
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube.config import QuotaSettings, Settings
-from mytube.google_auth import Credentials, GoogleOAuth, TokenStore
-from mytube.quota import QuotaBudgetExceededError, QuotaTracker
-from mytube.youtube import QuotaExhaustedError, YouTubeApiError, YouTubeClient
+from fealty.config import QuotaSettings, Settings
+from fealty.google_auth import Credentials, GoogleOAuth, TokenStore
+from fealty.quota import QuotaBudgetExceededError, QuotaTracker
+from fealty.youtube import QuotaExhaustedError, YouTubeApiError, YouTubeClient
 from tests import fakes
 from tests.conftest import FakeClock
 

@@ -6,13 +6,13 @@ import respx
 from cryptography.fernet import Fernet
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube.catalog import parse_video
-from mytube.comments import ORDER_NEWEST, CommentService
-from mytube.config import CommentSettings, QuotaSettings, Settings
-from mytube.google_auth import Credentials, GoogleOAuth, TokenStore
-from mytube.models import Channel, Video
-from mytube.quota import QuotaTracker
-from mytube.youtube import REASON_NO_API_KEY, YouTubeApiError, YouTubeClient
+from fealty.catalog import parse_video
+from fealty.comments import ORDER_NEWEST, CommentService
+from fealty.config import CommentSettings, QuotaSettings, Settings
+from fealty.google_auth import Credentials, GoogleOAuth, TokenStore
+from fealty.models import Channel, Video
+from fealty.quota import QuotaTracker
+from fealty.youtube import REASON_NO_API_KEY, YouTubeApiError, YouTubeClient
 from tests import fakes
 from tests.conftest import FakeClock
 

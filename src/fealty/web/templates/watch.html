@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}{{ video.title }} · Fealty{% endblock %}
+{% block body_class %}page-watch{% endblock %}
+{% block header_left %}
+    <a href="/" id="back" class="back">&larr; Back to the feed</a>
+{% endblock %}
+{% block body %}
+  <main class="watch">
+    <div class="player-box">
+      {% if video.embeddable %}<div id="player"></div>{% endif %}
+      <div class="fallback" id="fallback" {% if video.embeddable %}hidden{% endif %}>
+        {% if video.thumbnail_url %}<img src="{{ video.thumbnail_url }}" alt="" referrerpolicy="no-referrer">{% endif %}
+        <p id="fallback-text">This video can't be played inside Fealty.</p>
+        <a class="button" href="https://www.youtube.com/watch?v={{ video.id }}{% if resume_at %}&t={{ resume_at }}s{% endif %}"
+           target="_blank" rel="noopener">Open in YouTube</a>
+      </div>
+    </div>
+
+    <h2>{{ video.title }}</h2>
+    <div class="meta">
+      <a href="https://www.youtube.com/channel/{{ video.channel_id }}" target="_blank" rel="noopener">{{ channel_title }}</a>
+      &middot; <span id="stat-views">{{ video.view_count | views }}</span>
+      <span id="stat-likes-wrap"{% if video.like_count is none %} hidden{% endif %}>&middot; <span class="likes" title="Likes">♥ <span id="stat-likes">{{ video.like_count | count }}</span></span></span>
+      &middot; {{ video.published_at | ago }}
+      {% if video.duration_seconds %}&middot; {{ video.duration_seconds | duration }}{% endif %}
+      {% if resume_at %}&middot; <span id="resumed">resumed at {{ resume_at | duration }}</span>{% endif %}
+    </div>
+
+    <div class="toolbar">
+      {% set here = "/watch/" ~ video.id %}
+      <form method="post" action="/videos/{{ video.id }}/state">
+        <input type="hidden" name="next" value="{{ here }}">
+        {% if state.watched %}
+          <button name="action" value="unwatched" class="on" id="watched-button" title="Click to mark as not watched">✓ Watched</button>
+        {% else %}
+          <button name="action" value="watched" id="watched-button">Mark as watched</button>
+        {% endif %}
+      </form>
+      <form method="post" action="/videos/{{ video.id }}/state">
+        <input type="hidden" name="next" value="{{ here }}">
+        {% if state.later %}
+          <button name="action" value="unlater" class="on">✓ In Watch later</button>
+        {% else %}
+          <button name="action" value="later">+ Watch later</button>
+        {% endif %}
+      </form>
+      <form method="post" action="/videos/{{ video.id }}/state">
+        <input type="hidden" name="next" value="{{ here }}">
+        {% if state.vetoed %}
+          <button name="action" value="unveto" class="on">✕ Hidden (undo)</button>
+        {% else %}
+          <button name="action" value="veto" title="Never show it in the feed again">✕ Hide from feed</button>
+        {% endif %}
+      </form>
+      <a class="button" href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener">Open in YouTube</a>
+    </div>
+
+    {% if video.description %}
+      <details>
+        <summary>Description</summary>
+        <div class="description">{{ video.description }}</div>
+      </details>
+    {% endif %}
+
+    <section class="comments" id="comments" data-video="{{ video.id }}">
+      <div class="comments-head">
+        <h3>Comments{% if video.comment_count is not none %} <span class="muted" id="stat-comments">{{ video.comment_count | count }}</span>{% else %} <span class="muted" id="stat-comments"></span>{% endif %}</h3>
+        <div class="sort" role="group" aria-label="Sort comments">
+          <button type="button" data-order="relevance" class="on">Top</button>
+          <button type="button" data-order="time">Newest</button>
+        </div>
+      </div>
+      <div id="comment-list" aria-live="polite"><p class="muted">Loading comments…</p></div>
+    </section>
+  </main>
+{% endblock %}
+{% block scripts %}
+  <script>
+    // Live statistics and comments: fetched after the page is shown, so it never waits on them.
+    (() => {
+      const id = document.getElementById("comments").dataset.video;
+      const base = `/watch/${encodeURIComponent(id)}`;
+      fetch(`${base}/stats`).then((r) => (r.ok ? r.json() : null)).then((s) => {
+        if (!s) return;
+        if (s.views) document.getElementById("stat-views").textContent = s.views;
+        if (s.likes) {
+          document.getElementById("stat-likes").textContent = s.likes;
+          document.getElementById("stat-likes-wrap").hidden = false;
+        }
+        document.getElementById("stat-comments").textContent = s.comments || "";
+      }).catch(() => {});
+
+      const list = document.getElementById("comment-list");
+      let order = "relevance";
+      async function fragment(path, params) {
+        const response = await fetch(`${base}/${path}?${new URLSearchParams(params)}`);
+        const holder = document.createElement("div");
+        holder.innerHTML = response.ok ? await response.text() : '<p class="muted">Couldn\'t load the comments.</p>';
+        return holder;
+      }
+      async function loadComments(page = "") {
+        const holder = await fragment("comments", { order, page });
+        if (!page) list.replaceChildren(...holder.childNodes);
+        else list.append(...holder.childNodes);
+      }
+      list.addEventListener("click", async (event) => {
+        const more = event.target.closest(".more-comments");
+        if (more) {
+          more.disabled = true;
+          more.textContent = "Loading…";
+          await loadComments(more.dataset.page);
+          more.remove();
+          return;
+        }
+        const replies = event.target.closest(".more-replies");
+        if (replies) {
+          replies.disabled = true;
+          replies.textContent = "Loading…";
+          const holder = await fragment("replies", { parent: replies.dataset.parent, page: replies.dataset.page || "" });
+          const box = replies.parentElement;
+          if (!replies.dataset.page) box.replaceChildren(...holder.childNodes);  // replace the preview
+          else { replies.remove(); box.append(...holder.childNodes); }
+        }
+      });
+      document.querySelectorAll("#comments .sort button").forEach((b) => b.addEventListener("click", () => {
+        if (b.dataset.order === order) return;
+        order = b.dataset.order;
+        document.querySelectorAll("#comments .sort button").forEach((x) => x.classList.toggle("on", x === b));
+        list.innerHTML = '<p class="muted">Loading comments…</p>';
+        loadComments();
+      }));
+      loadComments();
+    })();
+  </script>
+
+  {% if video.embeddable %}
+  <script>
+    const VIDEO_ID = {{ video.id | tojson }};
+    const START_AT = {{ resume_at | tojson }};
+    const SAVE_EVERY_MS = {{ (player.progress_interval_seconds * 1000) | tojson }};
+    // Player error codes: https://developers.google.com/youtube/iframe_api_reference#onError
+    const NOT_FOUND = 100;
+    let player = null;
+    let saveTimer = null;
+
+    // "Back to the feed" goes back in history when we came from the feed, so the feed tab
+    // keeps its session and scroll position.
+    document.getElementById("back").addEventListener("click", (event) => {
+      if (document.referrer && new URL(document.referrer).pathname === "/") {
+        event.preventDefault();
+        history.back();
+      }
+    });
+
+    function progressForm() {
+      const body = new FormData();
+      body.append("position", String(player.getCurrentTime() || 0));
+      body.append("duration", String(player.getDuration() || 0));
+      return body;
+    }
+
+    async function save() {
+      if (!player || typeof player.getCurrentTime !== "function") return;
+      try {
+        const response = await fetch(`/watch/${VIDEO_ID}/progress`, { method: "POST", body: progressForm() });
+        const result = await response.json();
+        if (result.watched) {
+          const button = document.getElementById("watched-button");
+          if (button && button.value === "watched") {
+            button.value = "unwatched"; button.textContent = "✓ Watched"; button.classList.add("on");
+          }
+        }
+      } catch (error) { /* app not reachable: try again on the next tick */ }
+    }
+
+    function showFallback(text) {
+      document.getElementById("player").hidden = true;
+      document.getElementById("fallback-text").textContent = text;
+      document.getElementById("fallback").hidden = false;
+    }
+
+    function onStateChange(event) {
+      if (event.data === YT.PlayerState.PLAYING) {
+        if (!saveTimer) saveTimer = setInterval(save, SAVE_EVERY_MS);
+      } else {
+        clearInterval(saveTimer); saveTimer = null;
+        if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.ENDED) save();
+      }
+    }
+
+    function onError(event) {
+      const body = new FormData();
+      body.append("code", String(event.data));
+      fetch(`/watch/${VIDEO_ID}/error`, { method: "POST", body });
+      showFallback(event.data === NOT_FOUND
+        ? "This video was deleted or made private. It won't appear in the feed again."
+        : "This video can't be played inside Fealty.");
+    }
+
+    window.onYouTubeIframeAPIReady = () => {
+      player = new YT.Player("player", {
+        videoId: VIDEO_ID,
+        playerVars: { autoplay: 1, start: START_AT, rel: 0, playsinline: 1 },
+        events: { onStateChange, onError },
+      });
+    };
+
+    // Save the position when leaving the page, even mid-request.
+    window.addEventListener("pagehide", () => {
+      if (player && typeof player.getCurrentTime === "function") {
+        navigator.sendBeacon(`/watch/${VIDEO_ID}/progress`, progressForm());
+      }
+    });
+
+    const api = document.createElement("script");
+    api.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(api);
+  </script>
+  {% endif %}
+{% endblock %}

@@ -1,10 +1,11 @@
-# MyTube
+# Fealty
 
-**A calm YouTube home page: only your subscriptions, shuffled fairly, no Shorts, no algorithm.**
+**A loyal player for your YouTube subscriptions: only the channels you follow, shuffled fairly,
+no Shorts, no algorithm.**
 
 YouTube's home page tends to show the same few big channels, buries smaller creators you
 subscribed to, fills the gaps with Shorts and recommendations, and keeps bringing back videos
-you already watched. MyTube is a small app that runs on your own computer and builds the feed
+you already watched. Fealty is a small app that runs on your own computer and builds the feed
 the other way round:
 
 - **Only your subscriptions.** Synced from your Google account, kept up to date automatically.
@@ -34,16 +35,16 @@ account. Setup takes about 15 minutes, once.
 1. **Download and install:**
 
    ```
-   git clone https://github.com/OteroCRRLL/mytube.git
-   cd mytube
+   git clone https://github.com/OteroCRRLL/fealty.git
+   cd fealty
    uv sync
    ```
 
-2. **Create your own Google Cloud project** (free, no billing account) so MyTube can read your
+2. **Create your own Google Cloud project** (free, no billing account) so Fealty can read your
    subscriptions: follow [docs/setup-google.md](docs/setup-google.md).
 
 3. **Create `.env`:** copy `.env.example` to `.env` and fill in the values from step 2. For
-   `MYTUBE_GOOGLE__TOKEN_KEY`, generate a key with:
+   `FEALTY_GOOGLE__TOKEN_KEY`, generate a key with:
 
    ```
    uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
@@ -54,7 +55,7 @@ account. Setup takes about 15 minutes, once.
 4. **Run it:**
 
    ```
-   uv run mytube
+   uv run fealty
    ```
 
    Open http://127.0.0.1:8000 and press **Connect with Google**. The first sync of all your channels'
@@ -66,12 +67,12 @@ account. Setup takes about 15 minutes, once.
 powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1
 ```
 
-This creates a **MyTube** shortcut on the desktop. Double-clicking it:
+This creates a **Fealty** shortcut on the desktop. Double-clicking it:
 
-- starts the app in a minimized window called "MyTube", unless it is already running;
+- starts the app in a minimized window called "Fealty", unless it is already running;
 - opens it in Brave, or in the default browser if Brave isn't installed.
 
-Close the "MyTube" window to stop the app.
+Close the "Fealty" window to stop the app.
 
 ### Settings
 
@@ -84,10 +85,10 @@ Everything else is configured in `config.toml`.
 - **Login every 7 days:** if your Google project stays in "Testing" mode (Google may ask for a home
   page and privacy policy before publishing it), Google asks you to log in again about once a
   week. The sidebar tells you when.
-- **Quota:** YouTube gives each project 10,000 free API units a day. MyTube stays under a
+- **Quota:** YouTube gives each project 10,000 free API units a day. Fealty stays under a
   configurable budget (8,000 by default) and shows what it has used.
 - **Comments** need an extra, optional API key: see step 7 of the setup guide.
-- MyTube is a personal project, not affiliated with YouTube or Google.
+- Fealty is a personal project, not affiliated with YouTube or Google.
 
 ## Develop
 

@@ -9,18 +9,18 @@ from cryptography.fernet import Fernet
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube.catalog import RssClient
-from mytube.config import QuotaSettings, Settings, SyncSettings
-from mytube.google_auth import Credentials, GoogleOAuth, TokenStore
-from mytube.models import Channel, Subscription, SyncRun
-from mytube.quota import QuotaTracker
-from mytube.sync import (
+from fealty.catalog import RssClient
+from fealty.config import QuotaSettings, Settings, SyncSettings
+from fealty.google_auth import Credentials, GoogleOAuth, TokenStore
+from fealty.models import Channel, Subscription, SyncRun
+from fealty.quota import QuotaTracker
+from fealty.sync import (
     RemoteSubscription,
     SyncService,
     apply_subscriptions,
     parse_api_time,
 )
-from mytube.youtube import YouTubeApiError, YouTubeClient
+from fealty.youtube import YouTubeApiError, YouTubeClient
 from tests import fakes
 from tests.conftest import FakeClock
 

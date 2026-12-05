@@ -7,8 +7,8 @@ from typing import Any
 import httpx
 import respx
 
-from mytube.google_auth import TOKEN_URL
-from mytube.youtube import API_BASE
+from fealty.google_auth import TOKEN_URL
+from fealty.youtube import API_BASE
 
 SUBSCRIPTIONS_URL = f"{API_BASE}/subscriptions"
 

@@ -1,4 +1,4 @@
-# MyTube — Phased plan
+# Fealty — Phased plan
 
 Status: **approved** (2026-12-04)
 

@@ -5,8 +5,8 @@ from datetime import date, datetime
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube.config import QuotaSettings
-from mytube.quota import QuotaBudgetExceededError, QuotaTracker
+from fealty.config import QuotaSettings
+from fealty.quota import QuotaBudgetExceededError, QuotaTracker
 from tests.conftest import FakeClock
 
 

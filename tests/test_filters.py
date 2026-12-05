@@ -6,11 +6,11 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube.config import FeedSettings, FilterSettings, GuestSettings
-from mytube.feed import SLOT_GUEST, SessionFilters
-from mytube.feed_service import FeedService
-from mytube.guests import KIND_MENTION, GuestService
-from mytube.models import Channel, ChannelLink, Subscription, Video
+from fealty.config import FeedSettings, FilterSettings, GuestSettings
+from fealty.feed import SLOT_GUEST, SessionFilters
+from fealty.feed_service import FeedService
+from fealty.guests import KIND_MENTION, GuestService
+from fealty.models import Channel, ChannelLink, Subscription, Video
 from tests.conftest import FakeClock
 
 NOW = datetime(2026, 12, 1, 12, 0)

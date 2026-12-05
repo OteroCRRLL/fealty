@@ -11,8 +11,8 @@ from cryptography.fernet import Fernet
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube.config import Settings
-from mytube.google_auth import (
+from fealty.config import Settings
+from fealty.google_auth import (
     AuthRevokedError,
     Credentials,
     GoogleOAuth,
@@ -20,7 +20,7 @@ from mytube.google_auth import (
     OAuthError,
     TokenStore,
 )
-from mytube.models import OAuthToken
+from fealty.models import OAuthToken
 from tests import fakes
 from tests.conftest import FakeClock
 

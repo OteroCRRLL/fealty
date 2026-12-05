@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Library · Fealty{% endblock %}
+{% block body_class %}page-library{% endblock %}
+{% block body %}
+  <main>
+    <h1 class="page-title">Library</h1>
+    {% macro video_list(items, empty, button_action, button_label, when_label) %}
+      {% if items %}
+        <ul class="list">
+          {% for item in items %}
+            <li>
+              <a href="/watch/{{ item.video_id }}">
+                {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+              </a>
+              <div class="info">
+                <a href="/watch/{{ item.video_id }}"><strong>{{ item.title }}</strong></a>
+                <div class="meta">{{ item.channel_title }}
+                  {% if item.duration_seconds %}&middot; {{ item.duration_seconds | duration }}{% endif %}
+                  {% if item.progress and button_action == "forget_progress" %}&middot; at {{ item.position_seconds | duration }} ({{ (item.progress * 100) | round | int }}%){% endif %}
+                  {% if item.at %}&middot; {{ when_label }} {{ item.at | ago }}{% endif %}
+                </div>
+              </div>
+              <form method="post" action="/videos/{{ item.video_id }}/state">
+                <input type="hidden" name="next" value="/library">
+                <button name="action" value="{{ button_action }}">{{ button_label }}</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">{{ empty }}</p>
+      {% endif %}
+    {% endmacro %}
+
+    <h2>Continue watching ({{ continue_watching | length }})</h2>
+    {{ video_list(continue_watching, "Videos you start in Fealty and don't finish appear here.", "forget_progress", "Remove", "last played") }}
+
+    <h2>Watch later ({{ watch_later | length }})</h2>
+    {{ video_list(watch_later, "Use “+ Later” on a video to keep it here.", "unlater", "Remove", "saved") }}
+
+    <h2>Watched ({{ watched | length }})</h2>
+    {{ video_list(watched, "Videos you watch (70% or more) or mark as seen appear here. They never show in the feed.", "unwatched", "Not watched", "watched") }}
+
+    <h2>Hidden ({{ vetoed | length }})</h2>
+    {{ video_list(vetoed, "Videos you hide never show in the feed.", "unveto", "Show again", "hidden") }}
+  </main>
+{% endblock %}

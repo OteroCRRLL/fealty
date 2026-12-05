@@ -11,11 +11,11 @@ import respx
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from mytube import db
-from mytube.config import GoogleSettings, Settings
-from mytube.google_auth import REVOKE_URL
-from mytube.logging_setup import setup_logging
-from mytube.web.app import create_app
+from fealty import db
+from fealty.config import GoogleSettings, Settings
+from fealty.google_auth import REVOKE_URL
+from fealty.logging_setup import setup_logging
+from fealty.web.app import create_app
 from tests import fakes
 from tests.conftest import FakeClock
 
@@ -312,7 +312,7 @@ def test_not_embeddable_video_shows_open_in_youtube(
     _login(client, router)
     page = client.get("/watch/x1").text
     assert 'id="player"' not in page
-    assert "can't be played inside MyTube" in page
+    assert "can't be played inside Fealty" in page
     assert "iframe_api" not in page
 
 
@@ -411,7 +411,7 @@ def test_not_interested_on_a_regular_card_is_harmless(
 
 
 def test_icons_are_served_and_linked(client: TestClient) -> None:
-    ico = client.get("/static/mytube.ico")
+    ico = client.get("/static/fealty.ico")
     assert ico.status_code == 200
     assert ico.content[:4] == b"\x00\x00\x01\x00"  # ICO header
     png = client.get("/static/favicon.png")

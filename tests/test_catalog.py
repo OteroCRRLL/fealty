@@ -9,7 +9,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube.catalog import (
+from fealty.catalog import (
     RssClient,
     channel_stats,
     fetch_video_details,
@@ -18,12 +18,12 @@ from mytube.catalog import (
     parse_duration,
     parse_video,
 )
-from mytube.config import QuotaSettings, Settings, SyncSettings
-from mytube.google_auth import Credentials, GoogleOAuth, TokenStore
-from mytube.models import Channel, SyncRun, Video
-from mytube.quota import QuotaBudgetExceededError, QuotaTracker
-from mytube.sync import KIND_CATALOG, KIND_RSS, SyncService, apply_subscriptions
-from mytube.youtube import YouTubeClient
+from fealty.config import QuotaSettings, Settings, SyncSettings
+from fealty.google_auth import Credentials, GoogleOAuth, TokenStore
+from fealty.models import Channel, SyncRun, Video
+from fealty.quota import QuotaBudgetExceededError, QuotaTracker
+from fealty.sync import KIND_CATALOG, KIND_RSS, SyncService, apply_subscriptions
+from fealty.youtube import YouTubeClient
 from tests import fakes
 from tests.conftest import FakeClock
 
@@ -92,7 +92,7 @@ def service(
 
 
 def _subscribe(sessions: sessionmaker[Session], *channel_ids: str) -> None:
-    from mytube.sync import RemoteSubscription
+    from fealty.sync import RemoteSubscription
 
     remote = [RemoteSubscription(c, f"Channel {c}", "", None, None) for c in channel_ids]
     with sessions.begin() as s:

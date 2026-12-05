@@ -12,15 +12,15 @@ import respx
 from cryptography.fernet import Fernet
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube import db
-from mytube.config import Settings, load_settings
+from fealty import db
+from fealty.config import Settings, load_settings
 
 
 @pytest.fixture(autouse=True)
 def _isolate_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Keep tests away from the real config.toml, .env and environment overrides."""
     for key in list(os.environ):
-        if key.startswith("MYTUBE_"):
+        if key.startswith("FEALTY_"):
             monkeypatch.delenv(key)
     monkeypatch.chdir(tmp_path)
 
@@ -55,9 +55,9 @@ def google_settings(tmp_path: Path) -> Settings:
     """Settings with (fake) Google credentials, as if .env were filled in."""
     env = tmp_path / "test.env"
     env.write_text(
-        "MYTUBE_GOOGLE__CLIENT_ID=test-client-id\n"
-        "MYTUBE_GOOGLE__CLIENT_SECRET=test-client-secret\n"
-        f"MYTUBE_GOOGLE__TOKEN_KEY={Fernet.generate_key().decode()}\n",
+        "FEALTY_GOOGLE__CLIENT_ID=test-client-id\n"
+        "FEALTY_GOOGLE__CLIENT_SECRET=test-client-secret\n"
+        f"FEALTY_GOOGLE__TOKEN_KEY={Fernet.generate_key().decode()}\n",
         encoding="utf-8",
     )
     return load_settings(_write_config(tmp_path), env_file=env)

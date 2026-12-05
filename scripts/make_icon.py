@@ -1,4 +1,4 @@
-"""Generate the app icons from the logo: src/mytube/web/static/mytube.ico (desktop shortcut)
+"""Generate the app icons from the logo: src/fealty/web/static/fealty.ico (desktop shortcut)
 and favicon.png (browser tab).
 
 The emblem (static/logo.svg) is drawn on a black rounded square by Microsoft Edge in headless
@@ -14,7 +14,7 @@ import tempfile
 import zlib
 from pathlib import Path
 
-STATIC = Path(__file__).resolve().parent.parent / "src" / "mytube" / "web" / "static"
+STATIC = Path(__file__).resolve().parent.parent / "src" / "fealty" / "web" / "static"
 EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 RENDER_SIZE = 256
 ICO_SIZES = (16, 24, 32, 48, 256)
@@ -151,6 +151,6 @@ if __name__ == "__main__":
         s: encode_png(rows if s == RENDER_SIZE else downscale(rows, RENDER_SIZE, s))
         for s in ICO_SIZES
     }
-    (STATIC / "mytube.ico").write_bytes(ico(images))
+    (STATIC / "fealty.ico").write_bytes(ico(images))
     (STATIC / "favicon.png").write_bytes(encode_png(downscale(rows, RENDER_SIZE, FAVICON_SIZE)))
-    print("written:", STATIC / "mytube.ico", STATIC / "favicon.png")
+    print("written:", STATIC / "fealty.ico", STATIC / "favicon.png")

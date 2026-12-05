@@ -4,7 +4,7 @@ from pathlib import Path
 
 from sqlalchemy import create_engine
 
-from mytube import db
+from fealty import db
 
 
 def test_alembic_config_accepts_percent_encoded_url() -> None:

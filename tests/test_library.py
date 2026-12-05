@@ -6,10 +6,10 @@ from datetime import timedelta
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube.config import FeedSettings, PlayerSettings
-from mytube.feed_service import FeedService
-from mytube.library import LibraryService, UnknownVideoError
-from mytube.models import Channel, Subscription, Video
+from fealty.config import FeedSettings, PlayerSettings
+from fealty.feed_service import FeedService
+from fealty.library import LibraryService, UnknownVideoError
+from fealty.models import Channel, Subscription, Video
 from tests.conftest import FakeClock
 
 

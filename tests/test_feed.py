@@ -8,8 +8,8 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from mytube.config import FeedSettings
-from mytube.feed import (
+from fealty.config import FeedSettings
+from fealty.feed import (
     SLOT_FRESH,
     Catalog,
     age_weight,

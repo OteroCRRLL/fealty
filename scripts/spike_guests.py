@@ -23,12 +23,12 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from mytube import db
-from mytube.config import load_settings
-from mytube.google_auth import Credentials, GoogleOAuth, TokenStore
-from mytube.models import Channel, Subscription, Video
-from mytube.quota import QuotaTracker
-from mytube.youtube import YouTubeApiError, YouTubeClient
+from fealty import db
+from fealty.config import load_settings
+from fealty.google_auth import Credentials, GoogleOAuth, TokenStore
+from fealty.models import Channel, Subscription, Video
+from fealty.quota import QuotaTracker
+from fealty.youtube import YouTubeApiError, YouTubeClient
 
 CHANNEL_LINK = re.compile(r"youtube\.com/channel/(UC[\w-]{22})")
 HANDLE = re.compile(r"(?:youtube\.com/|(?<![\w.]))@([A-Za-z0-9._-]{3,30})")

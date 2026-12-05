@@ -12,13 +12,13 @@ from cryptography.fernet import Fernet
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube.catalog import RssClient
-from mytube.config import FeedSettings, GuestSettings, QuotaSettings, Settings, SyncSettings
-from mytube.feed import SLOT_GUEST, SLOT_REGULAR, FeedPick, place_guests
-from mytube.feed_service import FeedService
-from mytube.formatting import format_names
-from mytube.google_auth import Credentials, GoogleOAuth, TokenStore
-from mytube.guests import (
+from fealty.catalog import RssClient
+from fealty.config import FeedSettings, GuestSettings, QuotaSettings, Settings, SyncSettings
+from fealty.feed import SLOT_GUEST, SLOT_REGULAR, FeedPick, place_guests
+from fealty.feed_service import FeedService
+from fealty.formatting import format_names
+from fealty.google_auth import Credentials, GoogleOAuth, TokenStore
+from fealty.guests import (
     KIND_FEATURED,
     KIND_MENTION,
     Guest,
@@ -29,10 +29,10 @@ from mytube.guests import (
     extract_mentions,
     pick_guest_video,
 )
-from mytube.models import Channel, ChannelLink, GuestPref, HandleLookup, Subscription, Video
-from mytube.quota import QuotaTracker
-from mytube.sync import SyncService
-from mytube.youtube import YouTubeClient
+from fealty.models import Channel, ChannelLink, GuestPref, HandleLookup, Subscription, Video
+from fealty.quota import QuotaTracker
+from fealty.sync import SyncService
+from fealty.youtube import YouTubeClient
 from tests import fakes
 from tests.conftest import FakeClock
 

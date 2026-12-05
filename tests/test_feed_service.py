@@ -7,10 +7,10 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from mytube.config import FeedSettings
-from mytube.feed_service import FeedNotFoundError, FeedService, InvalidSessionError
-from mytube.formatting import format_ago, format_duration, format_views
-from mytube.models import Channel, Impression, Subscription, Video
+from fealty.config import FeedSettings
+from fealty.feed_service import FeedNotFoundError, FeedService, InvalidSessionError
+from fealty.formatting import format_ago, format_duration, format_views
+from fealty.models import Channel, Impression, Subscription, Video
 from tests.conftest import FakeClock
 
 SESSION = "tab-aaaaaaaa"

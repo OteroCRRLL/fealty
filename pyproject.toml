@@ -1,7 +1,7 @@
 [project]
-name = "mytube"
+name = "fealty"
 version = "0.1.0"
-description = "A personal, fair, randomised YouTube feed built from your own subscriptions."
+description = "A loyal player for your YouTube subscriptions: a fair, random feed of the channels you follow."
 readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"
@@ -27,14 +27,14 @@ dev = [
 ]
 
 [project.scripts]
-mytube = "mytube.__main__:main"
+fealty = "fealty.__main__:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mytube"]
+packages = ["src/fealty"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
