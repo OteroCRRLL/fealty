@@ -70,6 +70,24 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
 
 **Done when:** the owner approves the look in Brave on every page.
 
+## Phase 8 — Likes and comments
+
+- Live views and likes on the video page; read-only comments (top/newest, replies) with an optional API key. Comments are never stored.
+
+**Done when:** approved by the owner (2026-12-05).
+
+## Phase 9 — Usable by others
+
+- **9a. 7-day login:** a public home page and privacy policy (GitHub Pages) that every user can enter in their own Google project, so it can be set to "In production". Tried first on the owner's project; success = still logged in after 8 days without reconnecting.
+- **9b. Setup:** a detailed step-by-step guide with screenshots, and in-app checks for each step (client ID, API enabled, redirect URI, API key).
+- **9c. Docker (planned, not started).**
+  - `Dockerfile` (Python 3.14 + uv), `.dockerignore` (never `.env`, `data/`, `.venv/`), `docker-compose.yml` example: port `127.0.0.1:8000`, `./data` and `./logs` as volumes, `env_file: .env`.
+  - Inside the container the app listens on `0.0.0.0` (`FEALTY_SERVER__HOST`); on the PC nothing changes.
+  - GitHub Actions builds the image and checks `/health` on every push (no Docker needed on the owner's PC).
+  - Publishing the image to ghcr.io: ask the owner first.
+  - README "Install with Docker" section.
+  - Known limit (not Docker's): Google's login only returns to `https://` or `http://localhost`; from another device (mini-PC + TV) log in once on the mini-PC itself, or use HTTPS/a tunnel.
+
 ## Later (to be planned when we get there)
 
-Channel groups, per-channel tuning, Takeout history import, Docker on the mini-PC, TV/projector UI, multi-user.
+Channel groups, per-channel tuning, Takeout history import, TV/projector UI, multi-user.
