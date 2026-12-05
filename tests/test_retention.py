@@ -31,6 +31,12 @@ from tests.conftest import FakeClock
 
 CHANNELS_URL = f"{fakes.API_BASE}/channels"
 RETENTION = RetentionSettings()
+SETTINGS = RETENTION
+
+
+def _channel(s: Session, channel_id: str, now: datetime) -> None:
+    """A channel refreshed and with its catalog downloaded at ``now``."""
+    s.add(Channel(id=channel_id, title=channel_id, refreshed_at=now, catalog_synced_at=now))
 
 
 @pytest.fixture
