@@ -73,6 +73,15 @@ This creates a **Fealty** shortcut on the desktop. Double-clicking it:
 
 Close the "Fealty" window to stop the app.
 
+### Updates
+
+Fealty tells you in the sidebar when a new version is out (it checks GitHub once a day; you can turn
+this off in Settings). Press **Update** on the "Status & channels" page: Fealty closes, installs it
+and opens again, keeping your data and settings. Only published releases count.
+
+Changes to `config.toml` are replaced by updates: put your own values in `.env` instead (for
+example `FEALTY_SERVER__PORT=8001`), or use the Settings page.
+
 ### Settings
 
 The **Settings** page changes the main feed options without editing files. Changes are stored in

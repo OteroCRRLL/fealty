@@ -224,3 +224,20 @@ First run opens it (the feed redirects there while Google isn't configured). It 
 - **No restart:** after saving the OAuth client, `reload_google()` reads `.env` again, builds the Google services and starts the scheduler. Every route reads the rebound `google` / `comments` variables. The client can't be changed from the page once set (that would orphan the stored login): edit `.env` and restart.
 - **Checks:** client ID and API key formats; redirect URI shown with a Copy button; connection status; "YouTube Data API enabled" from the last subscriptions sync (`accessNotConfigured` / `SERVICE_DISABLED` → link to enable it); "In production" is declared by the user (Google offers no way to read it), which writes `FEALTY_GOOGLE__TESTING_TOKEN_DAYS=0`; the API key is tested with `i18nRegions.list` (1 unit) and Google's reason (`API_KEY_INVALID`, `SERVICE_DISABLED`, `API_KEY_SERVICE_BLOCKED`) becomes a plain message. A refused key is not saved; one that couldn't be tested (no quota, no network) is.
 - **Protection:** the page writes secrets, so other websites must not be able to drive it from the browser. Requests must come with this computer's own `Host` (`127.0.0.1`/`localhost` + port; stops DNS rebinding), and every form carries a random token made at startup (stops cross-site form posts).
+
+## Installer and updates
+
+- **Installer** (`docs/install.ps1`, served by GitHub Pages): installs uv, downloads the latest release ZIP
+  (or `main` while there is none), mirrors it into `%USERPROFILE%\Fealty` with `robocopy /MIR` but never touches
+  `.env`, `data\`, `logs\` or `.venv\`, runs `uv sync --frozen --no-dev`, creates the shortcut and starts the app.
+  It refuses a folder that isn't Fealty, a Git clone, and a copy that is running (found by process path).
+  `config.toml` is replaced on update, so user values belong in `.env` (the start script reads the port there too).
+- **Update check** (`updates.py`): `GET api.github.com/repos/<repo>/releases/latest` once per
+  `updates.check_interval_hours`, anonymous, generic User-Agent; off with `updates.check` (Settings page). Only
+  `vX.Y.Z` tags; pre-releases and drafts are not "latest" for GitHub.
+- **Update button** (`POST /updates/install`, Setup-page guards: local Host header + per-run token): only for
+  copies with `docs/install.ps1` on Windows and no `.git`. Starts the installer in a new console with
+  `FEALTY_INSTALL_WAIT=1` (waits up to 90 s for the app's processes to end, doesn't open a browser, keeps the window
+  open on error), then the app exits (`os._exit` after 1.5 s). The "Updating" page polls `/health` until the
+  version changes.
+- Publishing a release: `docs/releasing.md`.
