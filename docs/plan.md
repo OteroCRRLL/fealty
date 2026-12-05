@@ -128,7 +128,7 @@ Fealty open. Cost 0 €.
 
 Channel groups, per-channel tuning, Takeout history import, TV/projector UI, multi-user.
 
-## Newest view (built 2026-12-05, waiting for the owner's approval)
+## Newest view (approved by the owner 2026-12-05)
 
 Asked on Reddit ("if newly released returns, I'm in"): a plain newest-first list of every upload from the
 subscriptions, like YouTube's old Subscriptions tab. `/newest` in the sidebar, pages of 48, a single channel via
