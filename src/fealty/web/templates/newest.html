@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Newest · Fealty{% endblock %}
+{% block body_class %}page-newest{% endblock %}
+{% block body %}
+  <main>
+    <div class="page-head">
+      <h1 class="page-title">Newest</h1>
+      <p class="muted">Every upload from your subscriptions, newest first. No Shorts, no guests, no shuffle.
+        Videos you've seen stay here, dimmed, so you can tell where you left off.</p>
+      {% if channel %}
+        <p class="chip">Channel: <strong>{{ channel_title or channel }}</strong>
+          <a href="/newest" class="link" aria-label="All channels">✕</a></p>
+      {% endif %}
+    </div>
+    {% if items %}
+      <div class="grid">
+        {% for item in items %}
+          <article class="card{% if item.watched %} seen{% endif %}">
+            <a class="open" href="/watch/{{ item.video_id }}">
+              <div class="thumb">
+                {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                {% if item.watched %}<span class="badge seen-badge">✓ Seen</span>{% endif %}
+                {% if item.duration_seconds %}<span class="badge duration">{{ item.duration_seconds | duration }}</span>{% endif %}
+                {% if item.progress and not item.watched %}<span class="progress" style="width: {{ (item.progress * 100) | round(1) }}%"></span>{% endif %}
+              </div>
+              <div class="title">{{ item.title }}</div>
+            </a>
+            <div class="meta"><a href="/newest?channel={{ item.channel_id }}">{{ item.channel_title }}</a></div>
+            <div class="meta">{{ item.view_count | views }}{% if item.view_count is not none %} &middot; {% endif %}{{ item.published_at | ago }}</div>
+          </article>
+        {% endfor %}
+      </div>
+      <nav class="pager" aria-label="Pages">
+        {% set base = "/newest?" ~ ("channel=" ~ channel ~ "&" if channel else "") %}
+        {% if page > 1 %}<a class="btn" href="{{ base }}page={{ page - 1 }}">&larr; Newer</a>{% endif %}
+        {% if more %}<a class="btn" href="{{ base }}page={{ page + 1 }}">Older &rarr;</a>{% endif %}
+      </nav>
+    {% else %}
+      <p class="muted">Nothing here yet. Once your subscriptions are synced, their uploads appear here.</p>
+    {% endif %}
+  </main>
+{% endblock %}

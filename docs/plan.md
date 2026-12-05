@@ -127,3 +127,12 @@ Fealty open. Cost 0 €.
 ## Later (to be planned when we get there)
 
 Channel groups, per-channel tuning, Takeout history import, TV/projector UI, multi-user.
+
+## Newest view (built 2026-12-05, waiting for the owner's approval)
+
+Asked on Reddit ("if newly released returns, I'm in"): a plain newest-first list of every upload from the
+subscriptions, like YouTube's old Subscriptions tab. `/newest` in the sidebar, pages of 48, a single channel via
+`?channel=`. Same rules as the feed (no Shorts, no live/upcoming, no guests, hidden videos left out); watched
+videos stay, dimmed with "✓ Seen". The shuffled feed stays the home page. No API quota: it reads the local
+catalog. Measured on the owner's data (51,871 videos): the query takes ~0.18 s; an index on `published_at`
+didn't help (SQLite still sorts), so none was added.

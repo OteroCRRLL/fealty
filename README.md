@@ -15,6 +15,8 @@ the other way round:
   a small chance for "old gems".
 - **No Shorts, ever.** Watched videos and videos you hide never come back.
 - **Built-in player** with "continue watching", "watch later", likes and comments (read-only).
+- **Newest:** when you'd rather not miss anything, a plain list of every upload from your subscriptions,
+  newest first (videos you've seen are dimmed, so you know where you left off).
 - **Filters** by length, new uploads only, or a single channel. Star a channel to boost its new videos.
 - **A few guests (optional):** channels you don't follow, but that several of your creators
   recommend, clearly labelled.

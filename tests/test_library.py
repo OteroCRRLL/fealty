@@ -148,3 +148,53 @@ def test_seen_from_card_is_replaced_by_an_unseen_video(
     assert replacement is not None
     assert replacement.video_id != seen
     assert seen not in {c.video_id for c in feed.current("tab-12345678").cards}
+
+
+# --- Newest: uploads newest first --------------------------------------------------------
+
+
+def test_newest_is_every_upload_by_date(
+    library: LibraryService, sessions: sessionmaker[Session], clock: FakeClock
+) -> None:
+    with sessions.begin() as s:
+        # Not shown: a guest channel (no subscription), an unsubscribed one, a live stream and
+        # a deleted video.
+        s.add(Channel(id="UCguest", title="Guest"))
+        s.add(Channel(id="UCold", title="Old"))
+        s.add(Subscription(user_id=1, channel_id="UCold", active=False))
+        for vid, cid, extra in (
+            ("guest", "UCguest", {}),
+            ("unsub", "UCold", {}),
+            ("live", "UC1", {"live_content": "live"}),
+            ("gone", "UC1", {"available": False}),
+        ):
+            s.add(Video(id=vid, channel_id=cid, title=vid, published_at=clock(), **extra))
+    items, more = library.newest()
+    assert [i.video_id for i in items] == [f"v{i}" for i in range(10)]
+    assert not more
+
+
+def test_newest_marks_seen_and_leaves_out_hidden(library: LibraryService) -> None:
+    library.set_watched("v1", True)
+    library.set_vetoed("v2", True)
+    items, _ = library.newest()
+    ids = [i.video_id for i in items]
+    assert "v2" not in ids
+    assert [i.video_id for i in items if i.watched] == ["v1"]
+
+
+def test_newest_pages_and_channel(
+    library: LibraryService, sessions: sessionmaker[Session], clock: FakeClock
+) -> None:
+    first, more = library.newest(page_size=4)
+    assert [i.video_id for i in first] == ["v0", "v1", "v2", "v3"]
+    assert more
+    last, more = library.newest(page=3, page_size=4)
+    assert [i.video_id for i in last] == ["v8", "v9"]
+    assert not more
+    with sessions.begin() as s:
+        s.add(Channel(id="UC2", title="Two"))
+        s.add(Subscription(user_id=1, channel_id="UC2", active=True))
+        s.add(Video(id="w0", channel_id="UC2", title="Two's", published_at=clock()))
+    assert [i.video_id for i in library.newest()[0]][:2] == ["w0", "v0"]
+    assert [i.video_id for i in library.newest(channel_id="UC2")[0]] == ["w0"]

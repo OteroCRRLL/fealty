@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Iterator
+from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -11,13 +12,13 @@ import respx
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from fealty import db
 from fealty.config import GoogleSettings, Settings
 from fealty.google_auth import REVOKE_URL
 from fealty.logging_setup import setup_logging
-from fealty.models import Subscription
+from fealty.models import Channel, Subscription, Video
 from fealty.web.app import create_app
 from tests import fakes
 from tests.conftest import LOCAL, FakeClock
@@ -585,3 +586,23 @@ def _ancestor_classes(html: str, target: str) -> list[str]:
     finder.feed(html)
     assert finder.found is not None, f"no element with class {target!r}"
     return finder.found
+
+
+def test_newest_page(settings: Settings, sessions: sessionmaker[Session], clock: FakeClock) -> None:
+    with sessions.begin() as s:
+        s.add(Channel(id="UC1", title="Chan One"))
+        s.add(Subscription(user_id=1, channel_id="UC1", active=True))
+        s.add(Video(id="new1", channel_id="UC1", title="Fresh upload", published_at=clock()))
+        s.add(
+            Video(
+                id="old1",
+                channel_id="UC1",
+                title="Older upload",
+                published_at=clock() - timedelta(days=3),
+            )
+        )
+    with TestClient(create_app(settings, clock=clock), base_url=LOCAL) as client:
+        page = client.get("/newest").text
+        assert page.index("Fresh upload") < page.index("Older upload")
+        assert 'href="/newest"' in client.get("/").text  # in the sidebar
+        assert "Chan One" in client.get("/newest?channel=UC1").text

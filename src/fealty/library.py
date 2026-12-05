@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from fealty.clock import Clock, utcnow
 from fealty.config import PlayerSettings
-from fealty.models import DEFAULT_USER_ID, Channel, Video, VideoState
+from fealty.models import DEFAULT_USER_ID, Channel, Subscription, Video, VideoState
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +44,7 @@ class LibraryItem:
     position_seconds: int | None
     # When it entered the list (watched, vetoed, saved for later or last played).
     at: datetime | None
+    watched: bool = False
 
     @property
     def progress(self) -> float:
@@ -139,6 +140,54 @@ class LibraryService:
 
     def vetoed(self, limit: int | None = None) -> list[LibraryItem]:
         return self._list(VideoState.vetoed_at, VideoState.vetoed_at.is_not(None), limit=limit)
+
+    def newest(
+        self, *, channel_id: str | None = None, page: int = 1, page_size: int = 48
+    ) -> tuple[list[LibraryItem], bool]:
+        """Uploads of subscribed channels, newest first (like YouTube's Subscriptions tab, no
+        Shorts). Hidden videos are left out; watched ones are kept and marked. Returns the page
+        and whether there is an older page."""
+        page = max(page, 1)
+        query = (
+            select(Video, Channel.title, VideoState.position_seconds, VideoState.watched_at)
+            .join(Subscription, Subscription.channel_id == Video.channel_id)
+            .join(Channel, Channel.id == Video.channel_id)
+            .outerjoin(
+                VideoState,
+                (VideoState.video_id == Video.id) & (VideoState.user_id == self._user_id),
+            )
+            .where(
+                Subscription.user_id == self._user_id,
+                Subscription.active.is_(True),
+                Video.available.is_(True),
+                Video.live_content == "none",
+                VideoState.vetoed_at.is_(None),
+            )
+            .order_by(Video.published_at.desc(), Video.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size + 1)
+        )
+        if channel_id:
+            query = query.where(Video.channel_id == channel_id)
+        with self._sessions() as s:
+            rows = list(s.execute(query))
+        items = [
+            LibraryItem(
+                video_id=video.id,
+                title=video.title,
+                channel_id=video.channel_id,
+                channel_title=channel_title,
+                thumbnail_url=video.thumbnail_url,
+                published_at=video.published_at,
+                duration_seconds=video.duration_seconds,
+                view_count=video.view_count,
+                position_seconds=position,
+                at=None,
+                watched=watched_at is not None,
+            )
+            for video, channel_title, position, watched_at in rows[:page_size]
+        ]
+        return items, len(rows) > page_size
 
     def _list(self, order_column, *conditions, limit: int | None) -> list[LibraryItem]:  # type: ignore[no-untyped-def]
         query = (

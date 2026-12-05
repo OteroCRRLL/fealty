@@ -36,11 +36,12 @@
       <nav class="side-nav" aria-label="Pages">
         {% set icons = {
           "/": '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
+          "/newest": '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
           "/library": '<path d="M6 3h12v18l-6-4-6 4z"/>',
           "/settings": '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
           "/status": '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
         } %}
-        {% for href, label in [("/", "Feed"), ("/library", "Library"), ("/settings", "Settings"), ("/status", "Status & channels")] %}
+        {% for href, label in [("/", "Feed"), ("/newest", "Newest"), ("/library", "Library"), ("/settings", "Settings"), ("/status", "Status & channels")] %}
           <a class="side-link" href="{{ href }}" title="{{ label }}"{% if request.url.path == href %} aria-current="page"{% endif %}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">{{ icons[href] | safe }}</svg>
             <span class="label">{{ label }}</span>
@@ -56,7 +57,7 @@
           <ul class="side-channels">
             {% for c in sb.channels %}
               <li>
-                <a class="side-channel" href="/?channel={{ c.channel_id }}" data-channel="{{ c.channel_id }}" data-title="{{ c.title }}"
+                <a class="side-channel" href="{{ '/newest' if request.url.path == '/newest' else '/' }}?channel={{ c.channel_id }}" data-channel="{{ c.channel_id }}" data-title="{{ c.title }}"
                    title="{{ c.title }}{% if c.has_new %} · new videos{% endif %}">
                   <span class="avatar">
                     {% if c.thumbnail_url %}<img src="{{ c.thumbnail_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}{{ c.title[:1] }}{% endif %}

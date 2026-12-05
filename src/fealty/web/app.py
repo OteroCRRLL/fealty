@@ -802,6 +802,22 @@ def create_app(
         overrides.reset(settings, defaults)
         return RedirectResponse("/settings?notice=settings_reset", status_code=303)
 
+    @app.get("/newest", response_class=HTMLResponse)
+    def newest_page(request: Request, channel: str | None = None, page: int = 1) -> HTMLResponse:
+        page = max(page, 1)
+        items, more = library.newest(
+            channel_id=channel or None, page=page, page_size=settings.feed.newest_page_size
+        )
+        channel_title = items[0].channel_title if channel and items else None
+        context = {
+            "items": items,
+            "page": page,
+            "more": more,
+            "channel": channel or None,
+            "channel_title": channel_title,
+        }
+        return templates.TemplateResponse(request, "newest.html", context)
+
     @app.get("/library", response_class=HTMLResponse)
     def library_page(request: Request) -> HTMLResponse:
         context = {

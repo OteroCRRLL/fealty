@@ -104,6 +104,8 @@ class FeedSettings(BaseModel):
     """Tunables of the feed algorithm (see docs/architecture.md, section 5)."""
 
     size: int = Field(default=24, gt=0, le=200)
+    # Videos per page of the Newest view (uploads newest first, not shuffled).
+    newest_page_size: int = Field(default=48, gt=0, le=200)
     # Share of slots for videos published in the last ``fresh_days`` days.
     fresh_share: float = Field(default=0.3, ge=0, le=1)
     fresh_days: float = Field(default=7.0, gt=0)

@@ -457,3 +457,12 @@ form.inline { display: inline-block; margin: .2rem .4rem .2rem 0; }
 .phone-access .pin-set { display: flex; flex-direction: column; gap: .6rem; max-width: 22rem; margin-bottom: 1rem; }
 .phone-access .pin-set label { display: flex; flex-direction: column; gap: .25rem; }
 .phone-access .devices { padding-left: 1.1rem; }
+
+/* Newest: uploads newest first */
+.page-head { margin-bottom: 1.25rem; }
+.page-head .muted { max-width: 46rem; }
+.card.seen .thumb img { opacity: .4; }
+.card.seen .title { color: var(--muted); }
+.badge.seen-badge { left: .45rem; top: .45rem; background: rgba(10, 10, 10, .85); color: var(--lime); }
+.pager { display: flex; justify-content: center; gap: .75rem; margin: 2rem 0 1rem; }
+.page-head .chip { display: inline-flex; }
