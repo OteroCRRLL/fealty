@@ -288,3 +288,8 @@ def test_home_screen_app_files(pc: TestClient, phone: TestClient) -> None:
     for icon in manifest.json()["icons"]:
         assert phone.get(icon["src"]).status_code == 200
     assert phone.get("/static/apple-touch-icon.png").status_code == 200
+
+
+def test_pages_load_the_sharper_thumbnails_script(pc: TestClient, phone: TestClient) -> None:
+    assert '<script src="/static/thumbs.js" defer></script>' in pc.get("/library").text
+    assert phone.get("/static/thumbs.js").status_code == 200
