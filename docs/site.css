@@ -1,0 +1,43 @@
+/* Styles of the public pages (home page and privacy policy), served by GitHub Pages from docs/.
+   Same palette and fonts as the app (src/fealty/web/static/style.css). */
+:root {
+  --bg: #0a0a0a;
+  --surface: #131317;
+  --border: #2a2a33;
+  --text: #e5f0fe;
+  --muted: #9ba3b4;
+  --violet: #a64eda;
+  --violet-text: #c489e6;
+  --violet-glow: rgba(166, 78, 218, .45);
+  --lime: #b6db00;
+  --font-mono: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 var(--font-sans); }
+main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+main.wide { max-width: 64rem; }
+a { color: var(--violet-text); }
+h1, h2, h3, .mono, nav, footer { font-family: var(--font-mono); }
+h1 { font-size: 1.9rem; margin: .2rem 0 .6rem; letter-spacing: -.02em; }
+h2 { font-size: 1.15rem; margin: 2.2rem 0 .6rem; color: var(--violet-text); }
+h3 { font-size: 1rem; margin: 1.4rem 0 .4rem; }
+p, li { color: var(--text); }
+.muted { color: var(--muted); }
+nav { display: flex; align-items: center; gap: 1.2rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); font-size: .9rem; }
+nav .spacer { flex: 1; }
+.logo { display: flex; align-items: center; gap: .55rem; color: var(--text); text-decoration: none; font-weight: 600; font-size: 1.2rem; }
+.logo svg { width: 30px; height: 30px; fill: var(--violet); filter: drop-shadow(0 0 5px var(--violet-glow)); }
+.cursor { color: var(--lime); animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+.lead { font-size: 1.15rem; color: var(--muted); margin-top: 0; }
+.shot { width: 100%; border: 1px solid var(--border); border-radius: 10px; margin: 1.5rem 0; box-shadow: 0 0 30px rgba(166, 78, 218, .12); }
+.button { display: inline-block; font-family: var(--font-mono); background: #7824a8; color: #fff; padding: .55rem 1rem; border-radius: 6px; text-decoration: none; font-weight: 600; }
+.button:hover { background: #8a29c2; }
+.button.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.actions { display: flex; gap: .7rem; flex-wrap: wrap; margin: 1.4rem 0; }
+ul.features { padding-left: 1.2rem; }
+ul.features li { margin: .35rem 0; }
+.box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin: 1.2rem 0; }
+footer { border-top: 1px solid var(--border); padding: 1.5rem 1.25rem; font-size: .82rem; color: var(--muted); text-align: center; }

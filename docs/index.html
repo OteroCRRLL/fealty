@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Fealty: a loyal player for your YouTube subscriptions</title>
+  <meta name="description" content="Fealty is a free, open-source app that runs on your own computer and shows a fair, random feed of the YouTube channels you subscribe to. No Shorts, no algorithm.">
+  <link rel="icon" href="favicon.png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <nav>
+    <a class="logo" href="./" aria-label="Fealty home">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><defs><path id="b" d="M50 44 C38 40 30 26 36 8 C38 22 48 30 62 30 C56 34 52 38 50 44 Z"/></defs><use href="#b"/><use href="#b" transform="rotate(120 50 50)"/><use href="#b" transform="rotate(240 50 50)"/></svg>
+      <span>fealty<span class="cursor">_</span></span>
+    </a>
+    <span class="spacer"></span>
+    <a href="privacy.html">Privacy</a>
+    <a href="https://github.com/OteroCRRLL/fealty">GitHub</a>
+  </nav>
+
+  <main class="wide">
+    <h1>A loyal player for your YouTube subscriptions</h1>
+    <p class="lead">Only the channels you follow, shuffled fairly. No Shorts, no recommendations, no algorithm.</p>
+
+    <div class="actions">
+      <a class="button" href="https://github.com/OteroCRRLL/fealty#getting-started">Get started</a>
+      <a class="button ghost" href="https://github.com/OteroCRRLL/fealty">Source code</a>
+    </div>
+
+    <img class="shot" src="screenshots/feed.webp" alt="The Fealty feed: a grid of videos from the channels you subscribe to, with a sidebar of channels and filters.">
+
+    <h2>What it is</h2>
+    <p>
+      Fealty is a free, open-source app that runs on <strong>your own computer</strong>. It reads the list of channels you
+      subscribe to on YouTube and builds a home page from them, giving every channel its turn, whether it uploads
+      daily or once a month. Nothing learns from what you click. You watch videos in YouTube's own embedded player.
+    </p>
+    <ul class="features">
+      <li><strong>Only your subscriptions</strong>, kept in sync with your YouTube account.</li>
+      <li><strong>Fair and random</strong>: new uploads get a share of every feed, older videos still turn up.</li>
+      <li><strong>No Shorts.</strong> Videos you watched or hid don't come back.</li>
+      <li>Continue watching, watch later, filters, likes and comments (read-only).</li>
+    </ul>
+
+    <h2>Your data</h2>
+    <p>
+      There is no Fealty server and no account to create. Each person runs their own copy and connects it to
+      <strong>their own</strong> Google Cloud project. Fealty only asks Google for <em>read-only</em> access to your
+      YouTube account, keeps what it reads on your computer, and never sends it to the authors or anyone else.
+      Details in the <a href="privacy.html">privacy policy</a>.
+    </p>
+
+    <h2>Terms</h2>
+    <p>
+      Fealty uses YouTube API Services. By using Fealty you agree to be bound by the
+      <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and Google's handling of your data is
+      covered by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. Fealty is free software
+      under the <a href="https://github.com/OteroCRRLL/fealty/blob/main/LICENSE">MIT license</a>, provided "as is",
+      without warranty.
+    </p>
+  </main>
+
+  <footer>Fealty is an independent open-source project, not affiliated with or endorsed by YouTube or Google.</footer>
+</body>
+</html>

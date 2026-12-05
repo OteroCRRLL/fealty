@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Privacy policy · Fealty</title>
+  <link rel="icon" href="favicon.png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <nav>
+    <a class="logo" href="./" aria-label="Fealty home">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><defs><path id="b" d="M50 44 C38 40 30 26 36 8 C38 22 48 30 62 30 C56 34 52 38 50 44 Z"/></defs><use href="#b"/><use href="#b" transform="rotate(120 50 50)"/><use href="#b" transform="rotate(240 50 50)"/></svg>
+      <span>fealty<span class="cursor">_</span></span>
+    </a>
+    <span class="spacer"></span>
+    <a href="privacy.html" aria-current="page">Privacy</a>
+    <a href="https://github.com/OteroCRRLL/fealty">GitHub</a>
+  </nav>
+
+  <main>
+    <h1>Privacy policy</h1>
+    <p class="muted mono">Last updated: 5 December 2026</p>
+
+    <div class="box">
+      <strong>In short:</strong> Fealty runs on your own computer. What it reads from your YouTube account stays
+      on that computer. Nothing is sent to the authors of Fealty or to anyone else, and there are no ads,
+      analytics or tracking.
+    </div>
+
+    <h2>Who this policy is about</h2>
+    <p>
+      Fealty is open-source software (<a href="https://github.com/OteroCRRLL/fealty">source code</a>). There is no
+      Fealty service or server: each person installs their own copy and connects it to their own Google Cloud
+      project. This policy describes what the software does. Whoever runs a copy is the only one who has access to
+      its data. If you run a modified copy, its behaviour may differ.
+    </p>
+
+    <h2>YouTube API Services</h2>
+    <p>
+      Fealty uses YouTube API Services to read your subscriptions and public information about videos and channels.
+      By using Fealty you agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.
+      Google's own handling of your data is covered by the
+      <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.
+    </p>
+
+    <h2>What Fealty accesses</h2>
+    <ul>
+      <li>
+        <strong>Your YouTube account, read-only</strong> (Google permission
+        <code>youtube.readonly</code>): the list of channels you subscribe to. Fealty cannot post, like, comment,
+        subscribe, delete or change anything in your account.
+      </li>
+      <li>
+        <strong>Public YouTube data</strong>: the channels' videos (titles, descriptions, thumbnails, durations,
+        view and like counts) and, if you enable it with an API key, the public comments of the video you open.
+      </li>
+    </ul>
+
+    <h2>What Fealty stores, and where</h2>
+    <p>Everything is stored in a database file on your computer (<code>data/fealty.db</code>):</p>
+    <ul>
+      <li>your subscriptions and the videos of those channels;</li>
+      <li>what you do in the app: videos watched, hidden or saved for later, playback position, starred channels,
+        and which videos were shown in your feeds;</li>
+      <li>your Google login token, <strong>encrypted</strong> with a key that only exists in your copy's
+        <code>.env</code> file;</li>
+      <li>technical records: daily API quota used, sync history and a log file (<code>logs/fealty.log</code>).</li>
+    </ul>
+    <p>Comments are never stored: they are fetched when you open a video and discarded afterwards.</p>
+
+    <h2>Who receives data</h2>
+    <p>
+      Nobody but Google. Your copy of Fealty talks only to Google and YouTube: to log you in, to call the YouTube Data
+      API, to read YouTube's public channel feeds, and to play videos in YouTube's embedded player. When you watch a
+      video or load thumbnails, YouTube receives the usual information it gets from any embedded video. Fealty does
+      not sell, share or transfer your data, does not use it for advertising, and does not use it to train any
+      model.
+    </p>
+
+    <h2>Your choices</h2>
+    <ul>
+      <li><strong>Disconnect</strong> at any time from Fealty's "Status &amp; channels" page. This also revokes the
+        Google permission.</li>
+      <li>You can also revoke Fealty's access from your Google account at
+        <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>
+        (more in <a href="https://security.google.com/settings/security/permissions">Google's security settings</a>).</li>
+      <li><strong>Delete everything</strong> by deleting the <code>data</code> and <code>logs</code> folders of your
+        copy, or the whole Fealty folder.</li>
+    </ul>
+
+    <h2>Data kept from YouTube</h2>
+    <p>
+      Your subscriptions are read again from YouTube every few hours, and new uploads are added as they appear. The
+      view and like counts of a video are updated when you open it. If you disconnect your Google account, revoke
+      access or stop using Fealty, you can delete the stored data as described above.
+    </p>
+
+    <h2>Children</h2>
+    <p>Fealty is not directed to children under 13.</p>
+
+    <h2>Changes</h2>
+    <p>
+      Changes to this policy are published on this page and in the project's
+      <a href="https://github.com/OteroCRRLL/fealty/commits/main/docs/privacy.html">change history</a>.
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+      Questions or complaints about privacy: open an issue at
+      <a href="https://github.com/OteroCRRLL/fealty/issues">github.com/OteroCRRLL/fealty/issues</a>.
+    </p>
+  </main>
+
+  <footer>Fealty is an independent open-source project, not affiliated with or endorsed by YouTube or Google.</footer>
+</body>
+</html>

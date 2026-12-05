@@ -50,6 +50,10 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 
 ## Open questions
 
+- Phase 9a (7-day login): `docs/index.html` and `docs/privacy.html` are written (2026-12-05), to be served by GitHub Pages at `https://oterocrrll.github.io/fealty/` once the owner approves enabling it. Then: owner sets their project to "In production" with those URLs, reconnects once (tokens issued in Testing keep expiring), and we check the login still works after 8 days.
+- YouTube developer policies may require refreshing or deleting stored API data after some time (a 30-day rule is mentioned in secondary sources; unverified). Fealty keeps old video details indefinitely; check the primary policy before inviting other users, and add a periodic refresh if needed. The privacy page describes the current behaviour only.
+- YouTube policies ask for the privacy policy to be easy to reach at all times: add a "Privacy" link in the app (sidebar footer) once the page is live.
+
 - OAuth app stays in **Testing** (Google requires a home page and privacy policy URL to publish). Option: publish both on GitHub Pages (public; shows the GitHub username) and retry publishing. Unverified whether Google then accepts it. Until then, expect a re-login about every 7 days.
 - Rotate the OAuth client secret (it was pasted in a chat on 2026-12-04) and the comments API key (pasted on 2026-12-05); the owner pastes the new ones into `.env` directly.
 - If published later: confirm that "In production" (unverified) avoids the 7-day token expiry. Only time can tell: watch `logs/fealty.log` for `google refresh token rejected` (it includes `token_age_days`).
