@@ -91,6 +91,39 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
   - README "Install with Docker" section.
   - Known limit (not Docker's): Google's login only returns to `https://` or `http://localhost`; from another device (mini-PC + TV) log in once on the mini-PC itself, or use HTTPS/a tunnel.
 
+## Phase 10 — Fealty on the phone (planned, not started)
+
+Fealty keeps running on the PC; the iPhone opens it in Safari (or from its home screen). The PC must be on with
+Fealty open. Cost 0 €.
+
+- **10a. Private access with Tailscale + PIN.**
+  - Tailscale (free personal plan, to be re-checked) on the PC and the iPhone, same account. `tailscale serve`
+    publishes `https://<pc>.<tailnet>.ts.net` to the PC's own `127.0.0.1:8000`, only inside the owner's private
+    network. Fealty keeps listening on `127.0.0.1`: nothing is opened on the router or to the internet. Never
+    `tailscale funnel` (that would make it public): the guide says so in bold.
+  - A request whose Host is not the PC's own address counts as **remote** and needs a **PIN**. The PC itself never
+    asks for it. No PIN set yet → remote access refused with "set a PIN on the PC first".
+  - The PIN is set on the PC (Settings), stored only as a scrypt hash in `.env`. Login page `/pin`; a random,
+    long-lived cookie (90 days, HttpOnly, Secure, SameSite=Lax), sessions kept in the database so the PC can list
+    them and "sign out all devices". 5 wrong PINs → 15 minutes locked.
+  - Stay PC-only: the Setup page, updates, Google connect/disconnect (Google's login can only come back to
+    `127.0.0.1` anyway). The phone shows "do this on the PC" there.
+- **10b. Phone-sized interface** (today, at 390 px wide: cards, buttons and the player overflow to the right; the
+  sidebar takes fixed space; filters can't be reached).
+  - The sidebar becomes a drawer (menu button) with channels and filters; one-column feed (two on wide phones);
+    player full width; buttons wrap; touch-sized targets; no horizontal scrolling on any page.
+  - Checked with screenshots at iPhone sizes (390×844, 430×932) on every page, then by the owner on the real phone.
+- **10c. Home-screen app:** web manifest, 180 px icon, theme colour, standalone mode (no Safari bars). External
+  links (YouTube, GitHub) open in Safari.
+- **10d. Guide and privacy:** `docs/phone.md` step by step (install Tailscale, `tailscale serve`, set the PIN, add to
+  home screen, keep the PC from sleeping); privacy policy: data travels encrypted between your own devices through
+  Tailscale, a service the user installs.
+- Tests: remote requests need the PIN and local ones don't, lockout, session sign-out, PC-only pages refuse remote
+  requests, the manifest is served.
+- To verify before building: Tailscale's current free plan and how `tailscale serve` enables HTTPS on Windows
+  (official docs). Only on the real iPhone: YouTube's embedded player inside a home-screen app (inline play,
+  fullscreen).
+
 ## Later (to be planned when we get there)
 
 Channel groups, per-channel tuning, Takeout history import, TV/projector UI, multi-user.
