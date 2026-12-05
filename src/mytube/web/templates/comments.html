@@ -8,6 +8,8 @@
     </div>
     <div class="c-text">{{ c.text }}</div>
     {% if c.likes %}<div class="c-likes muted" title="Likes">♥ {{ c.likes | count }}</div>{% endif %}
+    {#- Replies go inside the text column: as a third flex item they sat beside the comment. -#}
+    {% if caller %}{{ caller() }}{% endif %}
   </div>
 {% endmacro %}
 {% if problem %}
@@ -15,8 +17,7 @@
 {% elif result.threads is defined %}
   {% for t in result.threads.items %}
     <article class="comment">
-      {{ comment_body(t.comment) }}
-      {% if t.reply_count %}
+      {% call comment_body(t.comment) %}{% if t.reply_count %}
         <details class="c-replies">
           <summary>{{ t.reply_count }} repl{{ "y" if t.reply_count == 1 else "ies" }}</summary>
           <div class="c-reply-list">
@@ -28,7 +29,7 @@
             {% endif %}
           </div>
         </details>
-      {% endif %}
+      {% endif %}{% endcall %}
     </article>
   {% else %}
     {% if not request.query_params.get("page") %}<p class="muted">No comments yet.</p>{% endif %}

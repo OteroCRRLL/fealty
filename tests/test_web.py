@@ -520,6 +520,9 @@ def test_watch_comments_with_api_key(
         assert "Great &lt;b&gt;video&lt;/b&gt;" in html  # comment text is escaped
         assert 'data-page="P2"' in html
         assert 'data-parent="c1"' in html  # 7 replies, none included: load on demand
+        # Owner: opening the replies overlapped the UI. They must sit inside the text
+        # column, not beside the comment as a third flex column.
+        assert _ancestor_classes(html, "c-replies")[-1] == "c-main"
         threads.mock(return_value=fakes.api_error(403, "commentsDisabled"))
         assert "turned off" in client.get("/watch/a0/comments").text
 
@@ -532,3 +535,32 @@ def test_shelves_are_below_the_feed(client: TestClient, router: respx.Router) ->
     page = client.get("/").text
     feed_at = page.index('id="feed"')
     assert feed_at < page.index("<h2>Continue watching</h2>") < page.index("<h2>Watch later</h2>")
+
+
+def _ancestor_classes(html: str, target: str) -> list[str]:
+    """Classes of the elements that enclose the first element with class ``target``."""
+    from html.parser import HTMLParser
+
+    void = {"img", "br", "input", "meta", "link", "hr", "source"}
+
+    class Finder(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.stack: list[str] = []
+            self.found: list[str] | None = None
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            cls = dict(attrs).get("class") or ""
+            if self.found is None and target in cls.split():
+                self.found = [c for c in self.stack if c]
+            if tag not in void:
+                self.stack.append(cls)
+
+        def handle_endtag(self, tag: str) -> None:
+            if tag not in void and self.stack:
+                self.stack.pop()
+
+    finder = Finder()
+    finder.feed(html)
+    assert finder.found is not None, f"no element with class {target!r}"
+    return finder.found
