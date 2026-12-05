@@ -241,3 +241,20 @@ First run opens it (the feed redirects there while Google isn't configured). It 
   open on error), then the app exits (`os._exit` after 1.5 s). The "Updating" page polls `/health` until the
   version changes.
 - Publishing a release: `docs/releasing.md`.
+
+## Phone access (`remote.py`)
+
+Fealty listens only on `127.0.0.1`. The phone reaches it through `tailscale serve`, which proxies
+`https://<pc>.<tailnet>.ts.net` to it inside the owner's tailnet. Tailscale's proxy keeps the phone's
+Host and always sets `X-Forwarded-For` / `X-Forwarded-Host` (it overwrites any copy the phone sends),
+so a request is **local** only if its Host is one of the PC's own addresses and it carries none of
+those headers. The `remote_gate` middleware:
+
+- local → no checks (the PC never needs the PIN);
+- remote, `/pin` or `/static/` → allowed (sign-in page, icons, manifest);
+- remote without a valid session cookie → HTML GETs go to `/pin?next=…`, anything else gets 401;
+- remote, signed in, PC-only path (`/setup`, `/updates/`, `/auth/`, `/remote/`) → 403 "Do this on the PC".
+
+The PIN is a scrypt hash in `.env` (`FEALTY_REMOTE__PIN_HASH`); sessions are rows in `remote_session`
+keyed by the SHA-256 of a random cookie, valid `remote.session_days`. Wrong PINs are counted in memory
+(`Lockout`). Setting a new PIN or removing it signs every device out.

@@ -91,7 +91,7 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
   - README "Install with Docker" section.
   - Known limit (not Docker's): Google's login only returns to `https://` or `http://localhost`; from another device (mini-PC + TV) log in once on the mini-PC itself, or use HTTPS/a tunnel.
 
-## Phase 10 — Fealty on the phone (planned, not started)
+## Phase 10 — Fealty on the phone (built 2026-12-05, waiting for the owner's test on the real iPhone)
 
 Fealty keeps running on the PC; the iPhone opens it in Safari (or from its home screen). The PC must be on with
 Fealty open. Cost 0 €.

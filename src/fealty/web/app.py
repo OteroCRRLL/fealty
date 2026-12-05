@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import mimetypes
 import re
 import secrets
 import time
@@ -211,6 +212,9 @@ def _localtime(value: datetime | None) -> str:
     return value.replace(tzinfo=UTC).astimezone().strftime("%Y-%m-%d %H:%M")
 
 
+# Windows doesn't know this type: without it the web manifest would be served as a download.
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+
 # The folder Fealty runs from (pyproject.toml, docs/install.ps1, .env): src/fealty/web/app.py.
 APP_ROOT = Path(__file__).resolve().parents[3]
 UPDATE_LOOP_SECONDS = 3600  # how often the update loop wakes up to see if a check is due
@@ -384,7 +388,7 @@ def create_app(
     remote_sessions = RemoteSessions(sessions, settings.remote, clock)
     lockout = Lockout(settings.remote, clock)
     # Reachable from the phone before the PIN (the sign-in page and what it needs to look right).
-    remote_open = ("/pin", "/static/", "/manifest.webmanifest")
+    remote_open = ("/pin", "/static/")
     # Only from the PC, even with the PIN: setup, updates, Google's login (it can only return to
     # 127.0.0.1 anyway) and phone access itself.
     pc_only = ("/setup", "/updates/", "/auth/", "/remote/")

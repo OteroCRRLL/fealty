@@ -87,6 +87,16 @@
       can turn this off on Fealty's Settings page (Updates → Check for updates).
     </p>
 
+    <h2>Using Fealty from your phone</h2>
+    <p>
+      This is optional and off until you set a PIN on the PC. Your phone then reaches your PC through
+      <a href="https://tailscale.com/privacy-policy">Tailscale</a>, a service you install and sign in to yourself;
+      the traffic is encrypted between your own devices. Fealty stores, on your PC, a hash of the PIN (in
+      <code>.env</code>) and, for each signed-in device, a hash of its sign-in cookie, a short name (such as
+      "iPhone") and when it signed in and was last used. You can sign every device out, or turn phone access off,
+      on the PC's Settings page.
+    </p>
+
     <h2>Your choices</h2>
     <ul>
       <li><strong>Disconnect</strong> at any time from Fealty's "Status &amp; channels" page. This also revokes the

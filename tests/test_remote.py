@@ -274,3 +274,17 @@ def test_session_expires(pc: TestClient, phone: TestClient, clock: FakeClock) ->
     clock.now = clock.now.replace(year=clock.now.year + 1)
     assert isinstance(clock.now, datetime)
     assert phone.get("/library", headers=HTML).status_code == 303
+
+
+def test_home_screen_app_files(pc: TestClient, phone: TestClient) -> None:
+    page = pc.get("/library").text
+    assert 'rel="manifest" href="/static/manifest.webmanifest"' in page
+    assert 'rel="apple-touch-icon" href="/static/apple-touch-icon.png"' in page
+    # The phone needs them before the PIN, to show the sign-in page and add the app.
+    manifest = phone.get("/static/manifest.webmanifest")
+    assert manifest.status_code == 200
+    assert manifest.headers["content-type"].startswith("application/manifest+json")
+    assert manifest.json()["display"] == "standalone"
+    for icon in manifest.json()["icons"]:
+        assert phone.get(icon["src"]).status_code == 200
+    assert phone.get("/static/apple-touch-icon.png").status_code == 200
