@@ -4,7 +4,7 @@ Single source of truth for resuming work across sessions.
 
 ## Current phase
 
-**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): approved 2026-12-04 (fair feed, fresh slots, boost, stable feed with history). Phase 4 (player, watched, veto, watch later, continue watching): approved 2026-12-04 after testing in Brave. Phase 5 (guests): approved 2026-12-04 (with the reaction-channel vote fix, spike 4c). Phase 6 (comfort): approved 2026-12-04. Phase 7 (visual design): approved 2026-12-04. Dark theme with the owner's palette, monospace interface, logo variant D, left sidebar (menu, filters, channel filter, status). Phase 8 (likes and read-only comments): approved 2026-12-05; comments need an API key in `.env`. Repo prepared to go public 2026-12-05 (MIT license, README with screenshots, author email replaced by the GitHub no-reply address in the whole history).
+**Phase 1 — Google connection and your channels: approved by the owner 2026-12-04**, merged into `main`. Phase 2 (catalogs): approved 2026-12-04 (47,630 videos, 1,976 units, ~9 min; spike 2 in `docs/spikes.md`). Phase 3 (feed): approved 2026-12-04 (fair feed, fresh slots, boost, stable feed with history). Phase 4 (player, watched, veto, watch later, continue watching): approved 2026-12-04 after testing in Brave. Phase 5 (guests): approved 2026-12-04 (with the reaction-channel vote fix, spike 4c). Phase 6 (comfort): approved 2026-12-04. Phase 7 (visual design): approved 2026-12-04. Dark theme with the owner's palette, monospace interface, logo variant D, left sidebar (menu, filters, channel filter, status). Phase 8 (likes and read-only comments): approved 2026-12-05; comments need an API key in `.env`. Repo prepared to go public 2026-12-05 but kept private: the owner decided not to publish it for now (MIT license, README with screenshots, author email replaced by the GitHub no-reply address in the whole history).
 
 Real-world numbers from the owner's account: 35 subscriptions synced in ~0.4 s for 1 quota unit; a new subscription appeared after a manual sync (+1). Unsubscribe (-1) is covered by automated tests; the owner chose not to test it manually. OAuth app is in **Testing** mode (owner added as test user), because publishing requires a home page and a privacy policy URL, so a weekly re-login is expected.
 
@@ -44,7 +44,7 @@ Phase 0 approved 2026-12-04 (status page, logging, config, spike 1 in `docs/spik
 | 2026-12-04 | Every commit is pushed to GitHub (standing permission from the owner). |
 | 2026-12-04 | OAuth only, no API key (one fewer secret). Scheduler = small asyncio loop, not APScheduler. |
 | 2026-12-05 | Comments are read with an API key (optional, `.env`): the read-only login can't read them, and the wider `youtube.force-ssl` permission was rejected. Comments are never stored. |
-| 2026-12-05 | Repo to be made public (owner's decision, for a Reddit post). MIT license. Commits use the GitHub no-reply email. |
+| 2026-12-05 | Repo stays private for now: the owner built it for personal use, and similar projects exist (YT Zero: chronological subscriptions inbox; franklioxygen/MyTube: a downloader with the same name). If it ever goes public, rename it first. MIT license and GitHub no-reply email already in place. |
 
 ## Open questions
 
