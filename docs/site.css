@@ -41,3 +41,16 @@ ul.features { padding-left: 1.2rem; }
 ul.features li { margin: .35rem 0; }
 .box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin: 1.2rem 0; }
 footer { border-top: 1px solid var(--border); padding: 1.5rem 1.25rem; font-size: .82rem; color: var(--muted); text-align: center; }
+
+pre.install {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--lime);
+  border-radius: 8px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--text);
+  white-space: pre;
+}

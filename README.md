@@ -29,20 +29,25 @@ the other way round:
 
 ## Getting started
 
-You need [uv](https://docs.astral.sh/uv/) (it installs the right Python for you) and a Google
-account. Setup takes about 15 minutes, once.
+You need Windows and a Google account. Setup takes about 15 minutes, once.
 
-1. **Download and install:**
+1. **Install:** open PowerShell, paste this line and press Enter:
+
+   ```
+   powershell -ExecutionPolicy Bypass -c "irm https://oterocrrll.github.io/fealty/install.ps1 | iex"
+   ```
+
+   It installs [uv](https://docs.astral.sh/uv/) (which brings Python) if needed, downloads Fealty
+   into `%USERPROFILE%\Fealty`, creates a **Fealty** desktop shortcut and opens Fealty's
+   **Setup page**. Run it again to update: `.env`, `data\` and `logs\` are kept.
+   ([The script](docs/install.ps1); options: `FEALTY_INSTALL_DIR`, `FEALTY_INSTALL_REF`.)
+
+2. **Or by hand** (any system with [uv](https://docs.astral.sh/uv/)):
 
    ```
    git clone https://github.com/OteroCRRLL/fealty.git
    cd fealty
    uv sync
-   ```
-
-2. **Run it:**
-
-   ```
    uv run fealty
    ```
 

@@ -70,7 +70,7 @@ This is the screen Google shows when you log in to Fealty.
 ## 5. Paste the values into Fealty
 
 1. Start Fealty (desktop shortcut, or `uv run fealty`) and open http://127.0.0.1:8000. The first
-   time, it opens the **Setup page** by itself.
+   time, it opens the **Setup page** by itself (the installer opens it for you).
 2. Step 2 of the Setup page: paste the **Client ID** and the **Client secret** → **Save**.
 
 Fealty writes them to the `.env` file in its folder, makes the key that encrypts your Google

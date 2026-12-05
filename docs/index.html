@@ -25,9 +25,21 @@
     <p class="lead">Only the channels you follow, shuffled fairly. No Shorts, no recommendations, no algorithm.</p>
 
     <div class="actions">
-      <a class="button" href="https://github.com/OteroCRRLL/fealty#getting-started">Get started</a>
+      <a class="button" href="#install">Install</a>
       <a class="button ghost" href="https://github.com/OteroCRRLL/fealty">Source code</a>
     </div>
+
+    <h2 id="install">Install (Windows)</h2>
+    <p>Open <strong>PowerShell</strong> (Start menu → type "PowerShell"), paste this line and press Enter:</p>
+    <pre class="install"><code>powershell -ExecutionPolicy Bypass -c "irm https://oterocrrll.github.io/fealty/install.ps1 | iex"</code></pre>
+    <p class="muted">
+      It installs <a href="https://docs.astral.sh/uv/">uv</a> (which brings Python), downloads Fealty into your user
+      folder, creates a desktop shortcut and opens Fealty's Setup page. Then connect your Google account following the
+      <a href="https://github.com/OteroCRRLL/fealty/blob/main/docs/setup-google.md">setup guide</a> (about 15 minutes,
+      once). Run the same line again to update: your data is kept.
+      <a href="https://github.com/OteroCRRLL/fealty/blob/main/docs/install.ps1">Read the script</a> before running it,
+      if you like.
+    </p>
 
     <img class="shot" src="screenshots/feed.webp" alt="The Fealty feed: a grid of videos from the channels you subscribe to, with a sidebar of channels and filters.">
 
