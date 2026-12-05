@@ -112,8 +112,11 @@ header.top .spacer { flex: 1; }
   overscroll-behavior: contain;
 }
 .sidebar > * { flex: none; }
-.sidebar-folded .sidebar { flex-basis: var(--sidebar-folded-w); width: var(--sidebar-folded-w); }
-.sidebar-folded .sidebar .label, .sidebar-folded .sidebar .filters { display: none; }
+@media (min-width: 721px) {
+  .sidebar-folded .sidebar { flex-basis: var(--sidebar-folded-w); width: var(--sidebar-folded-w); }
+  .sidebar-folded .sidebar .label, .sidebar-folded .sidebar .filters { display: none; }
+}
+.backdrop { display: none; }
 .side-nav { display: flex; flex-direction: column; gap: .15rem; }
 .side-link, .side-channel {
   display: flex; align-items: center; gap: .7rem; padding: .45rem .6rem; border-radius: var(--radius-sm);
@@ -371,13 +374,47 @@ table.channels form { display: inline; }
 /* --- Small screens ------------------------------------------------------------------------- */
 
 @media (max-width: 720px) {
-  header.top { flex-wrap: wrap; padding: .5rem .75rem; gap: .5rem; }
-  /* No room for the full sidebar: icons only. */
-  .sidebar { flex-basis: var(--sidebar-folded-w); width: var(--sidebar-folded-w); }
-  .sidebar .label, .sidebar .filters { display: none; }
-  main { padding: 1rem .75rem; }
+  header.top {
+    padding: .5rem .75rem; gap: .5rem;
+    padding-left: max(.75rem, env(safe-area-inset-left)); padding-right: max(.75rem, env(safe-area-inset-right));
+  }
+  /* The sidebar becomes a drawer: hidden until the menu button opens it, over the page. */
+  .sidebar {
+    position: fixed; z-index: 30; left: 0; top: var(--header-h);
+    width: min(85vw, 18rem); height: calc(100dvh - var(--header-h));
+    transform: translateX(-100%); transition: transform .2s ease; visibility: hidden;
+    padding-bottom: calc(.9rem + env(safe-area-inset-bottom)); box-shadow: 8px 0 30px rgba(0, 0, 0, .6);
+  }
+  .sidebar-open .sidebar { transform: none; visibility: visible; }
+  .sidebar-open { overflow: hidden; }  /* the page doesn't scroll behind the drawer */
+  .backdrop { display: block; position: fixed; inset: var(--header-h) 0 0 0; z-index: 25; background: rgba(0, 0, 0, .55); }
+  .backdrop[hidden] { display: none; }
+  /* Finger-sized targets. */
+  .side-link { padding: .65rem .7rem; }
+  .side-channel { padding: .5rem .6rem; font-size: .9rem; }
+  main { padding: 1rem .75rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
   .settings label { grid-template-columns: 1fr; gap: .25rem; }
   .logo-word { font-size: 1.05rem; }
+  /* Safari zooms into any field with text under 16px. */
+  input, select, textarea { font-size: 16px; }
+  /* Library: picture and text side by side, the button under the text. */
+  .list li { flex-wrap: wrap; gap: .6rem .8rem; padding: .5rem 0; }
+  .list li > a:first-child { flex: none; }
+  .list img { width: 128px; }
+  .list .info { flex: 1 1 10rem; }
+  .list form { flex-basis: 100%; display: flex; justify-content: flex-end; }
+  /* Status: wide tables scroll sideways inside their box instead of the whole page. */
+  .page-status table { display: block; overflow-x: auto; }
+  .page-status .content section { padding: .8rem .9rem 1rem; }
+  .watch h2 { font-size: 1.2rem; }
+  /* Long unbroken text (file paths, client IDs, URLs) wraps instead of widening the page. */
+  main p, main li, main code, main dd { overflow-wrap: anywhere; }
+}
+
+/* Touch screens have no hover: show the card buttons all the time. */
+@media (hover: none) {
+  .actions { opacity: 1; left: .45rem; flex-wrap: wrap; justify-content: flex-end; }
+  .actions button { padding: .35rem .6rem; font-size: .8rem; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -98,16 +98,40 @@
       </footer>
     </aside>
 
+    <div class="backdrop" id="sidebar-backdrop" hidden></div>
+
     <div class="content">
       {% block body %}{% endblock %}
     </div>
   </div>
 
   <script>
-    document.getElementById("sidebar-toggle").addEventListener("click", () => {
-      const folded = document.body.classList.toggle("sidebar-folded");
-      localStorage.setItem("fealty-sidebar", folded ? "folded" : "open");
-    });
+    // Wide screens: the button folds the sidebar (remembered). Phones: it opens a drawer.
+    (() => {
+      const phone = window.matchMedia("(max-width: 720px)");
+      const toggle = document.getElementById("sidebar-toggle");
+      const backdrop = document.getElementById("sidebar-backdrop");
+      const setDrawer = (open) => {
+        document.body.classList.toggle("sidebar-open", open);
+        backdrop.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+      };
+      toggle.addEventListener("click", () => {
+        if (phone.matches) {
+          setDrawer(!document.body.classList.contains("sidebar-open"));
+          return;
+        }
+        const folded = document.body.classList.toggle("sidebar-folded");
+        localStorage.setItem("fealty-sidebar", folded ? "folded" : "open");
+      });
+      backdrop.addEventListener("click", () => setDrawer(false));
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") setDrawer(false); });
+      // Picking a page or a channel closes the drawer (the channel filter doesn't reload the page).
+      document.getElementById("sidebar").addEventListener("click", (e) => {
+        if (phone.matches && e.target.closest("a")) setDrawer(false);
+      });
+      phone.addEventListener("change", () => setDrawer(false));
+    })();
   </script>
   {% block scripts %}{% endblock %}
 </body>

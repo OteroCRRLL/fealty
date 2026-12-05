@@ -475,6 +475,9 @@ def test_sidebar_on_every_page(client: TestClient, router: respx.Router) -> None
         assert "Quota" in page, path
         # YouTube's policies: the privacy policy is reachable from every page.
         assert 'href="https://oterocrrll.github.io/fealty/privacy.html"' in page, path
+        # On phones the sidebar is a drawer, opened by the menu button over a backdrop.
+        assert 'id="sidebar-backdrop"' in page, path
+        assert 'aria-controls="sidebar"' in page, path
     # The filters are only on the feed page.
     assert 'id="filters"' in client.get("/").text
     assert 'id="filters"' not in client.get("/library").text
