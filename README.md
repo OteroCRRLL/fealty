@@ -1,15 +1,64 @@
 # MyTube
 
-A personal, fair, randomised YouTube feed built from your own subscriptions.
+**A calm YouTube home page: only your subscriptions, shuffled fairly, no Shorts, no algorithm.**
 
-## Run
+YouTube's home page tends to show the same few big channels, buries smaller creators you
+subscribed to, fills the gaps with Shorts and recommendations, and keeps bringing back videos
+you already watched. MyTube is a small app that runs on your own computer and builds the feed
+the other way round:
 
-```
-uv sync
-uv run mytube
-```
+- **Only your subscriptions.** Synced from your Google account, kept up to date automatically.
+- **Fair and random.** Every channel gets its turn, whether it uploads daily or once a month.
+  Nothing learns from what you click: only your explicit actions change the feed.
+- **New uploads get a share** of every feed (30% by default); older videos still turn up, with
+  a small chance for "old gems".
+- **No Shorts, ever.** Watched videos and videos you hide never come back.
+- **Built-in player** with "continue watching", "watch later", likes and comments (read-only).
+- **Filters** by length, new uploads only, or a single channel. Star a channel to boost its new videos.
+- **A few guests (optional):** channels you don't follow, but that several of your creators
+  recommend, clearly labelled.
+- **Private and free.** Your data stays in a local SQLite file; it uses YouTube's official API
+  within the free daily quota.
 
-Then open http://127.0.0.1:8000 in the browser.
+![The feed](docs/screenshots/feed.webp)
+
+| Watching a video | Continue watching and watch later | Settings |
+|---|---|---|
+| ![Video page with comments](docs/screenshots/watch.webp) | ![Shelves below the feed](docs/screenshots/shelves.webp) | ![Settings page](docs/screenshots/settings.webp) |
+
+## Getting started
+
+You need [uv](https://docs.astral.sh/uv/) (it installs the right Python for you) and a Google
+account. Setup takes about 15 minutes, once.
+
+1. **Download and install:**
+
+   ```
+   git clone https://github.com/OteroCRRLL/mytube.git
+   cd mytube
+   uv sync
+   ```
+
+2. **Create your own Google Cloud project** (free, no billing account) so MyTube can read your
+   subscriptions: follow [docs/setup-google.md](docs/setup-google.md).
+
+3. **Create `.env`:** copy `.env.example` to `.env` and fill in the values from step 2. For
+   `MYTUBE_GOOGLE__TOKEN_KEY`, generate a key with:
+
+   ```
+   uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+
+   `.env` holds your secrets: never share it or commit it.
+
+4. **Run it:**
+
+   ```
+   uv run mytube
+   ```
+
+   Open http://127.0.0.1:8000 and press **Connect with Google**. The first sync of all your channels'
+   videos takes a few minutes.
 
 ### Desktop shortcut (Windows)
 
@@ -30,7 +79,19 @@ The **Settings** page changes the main feed options without editing files. Chang
 `data/settings.json` on top of `config.toml`, and "Reset to defaults" removes them.
 Everything else is configured in `config.toml`.
 
+## Good to know
+
+- **Login every 7 days:** if your Google project stays in "Testing" mode (Google may ask for a home
+  page and privacy policy before publishing it), Google asks you to log in again about once a
+  week. The sidebar tells you when.
+- **Quota:** YouTube gives each project 10,000 free API units a day. MyTube stays under a
+  configurable budget (8,000 by default) and shows what it has used.
+- **Comments** need an extra, optional API key: see step 7 of the setup guide.
+- MyTube is a personal project, not affiliated with YouTube or Google.
+
 ## Develop
+
+Python 3.14, FastAPI, Jinja2, SQLite (SQLAlchemy + Alembic) and plain JavaScript.
 
 ```
 uv run pytest          # tests (network tests are opt-in)
@@ -38,8 +99,10 @@ uv run ruff check .    # lint
 uv run ruff format .   # format
 ```
 
-## Docs
-
 - Architecture: [docs/architecture.md](docs/architecture.md)
 - Plan: [docs/plan.md](docs/plan.md)
 - Status and decisions: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)
+
+## License
+
+[MIT](LICENSE)

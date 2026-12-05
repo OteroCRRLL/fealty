@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "A personal, fair, randomised YouTube feed built from your own subscriptions."
 readme = "README.md"
 requires-python = ">=3.14"
+license = "MIT"
 dependencies = [
     "alembic>=1.14",
     "cryptography>=44",

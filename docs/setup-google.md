@@ -40,7 +40,13 @@ MYTUBE_GOOGLE__CLIENT_ID=<the Client ID>
 MYTUBE_GOOGLE__CLIENT_SECRET=<the Client secret>
 ```
 
-`MYTUBE_GOOGLE__TOKEN_KEY` is already filled in. Don't change it: if it changes, you will just have to log in again. Never share `.env` or paste it into a chat.
+`MYTUBE_GOOGLE__TOKEN_KEY` encrypts your stored Google login. If it is empty, generate one:
+
+```
+uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Once set, don't change it: if it changes, you will just have to log in again. Never share `.env` or paste it into a chat.
 
 ## 6. Connect
 
