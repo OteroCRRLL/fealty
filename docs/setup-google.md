@@ -19,8 +19,19 @@ Menu names may differ slightly; Google renames things from time to time.
 2. App name: `Fealty`. User support email: your email. **Next**.
 3. Audience: **External**. **Next**.
 4. Contact email: your email. **Next** → accept the policy → **Create**.
-5. Left menu → **Audience** → **Publish app** → confirm. The status must become **In production**.
+5. Left menu → **Branding**. Fill in, then **Save**:
+   - Application home page: `https://oterocrrll.github.io/fealty/`
+   - Application privacy policy link: `https://oterocrrll.github.io/fealty/privacy.html`
+   - Application terms of service link (if asked): `https://oterocrrll.github.io/fealty/`
+   - Authorized domains: `oterocrrll.github.io`
+
+   These are Fealty's public pages. They describe the software, so they are valid for your copy too:
+   your data stays on your computer.
+6. Left menu → **Audience** → **Publish app** → confirm. The status must become **In production**.
    - Why: in "Testing" mode, Google expires the login after 7 days.
+   - If you already connected Fealty while in Testing, press **Disconnect** and **Connect with Google** once
+     on the "Status & channels" page: logins given in Testing keep expiring.
+   - In `.env` (step 5), add `FEALTY_GOOGLE__TESTING_TOKEN_DAYS=0`, so the sidebar doesn't count down 7 days.
    - Google will say the app is not verified. That is expected for a personal app: you will see a warning when logging in (step 6).
    - Do **not** submit the app for verification.
 
