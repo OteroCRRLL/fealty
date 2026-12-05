@@ -7,6 +7,39 @@
 
   {% if notice %}<div class="notice {{ notice[0] }}">{{ notice[1] }}</div>{% endif %}
 
+  <section id="version">
+    <h2>Version</h2>
+    <p>Fealty <strong>{{ status.version }}</strong>.
+      {% if updates.available %}
+        <span class="ok">Version <strong>{{ updates.latest.tag }}</strong> is available</span>
+        (<a href="{{ updates.latest.url }}" target="_blank" rel="noopener">what's new</a>).
+      {% elif updates.checked_at and not updates.error %}
+        You have the latest release.
+      {% endif %}
+      {% if updates.error %}<span class="muted">{{ updates.error }}</span>{% endif %}
+      {% if updates.checked_at %}<span class="muted">Checked {{ updates.checked_at | localtime }}.</span>{% endif %}
+    </p>
+    {% if updates.available %}
+      {% if app_kind == "installer" %}
+        <form method="post" action="/updates/install" class="inline">
+          <input type="hidden" name="token" value="{{ token }}">
+          <button class="primary">Update to {{ updates.latest.tag }}</button>
+        </form>
+        <p class="muted">Fealty closes, installs the new version in its own window and opens again. Your data
+          and settings are kept.</p>
+      {% elif app_kind == "git" %}
+        <p class="muted">This copy is a Git clone: update it with <code>git pull</code> and <code>uv sync</code>.</p>
+      {% else %}
+        <p class="muted">Download it again from the <a href="{{ updates.latest.url }}" target="_blank" rel="noopener">release page</a>.</p>
+      {% endif %}
+    {% endif %}
+    <form method="post" action="/updates/check" class="inline">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button>Check for updates</button>
+    </form>
+    {% if not updates_on %}<p class="muted">Automatic checks are off (Settings → Updates).</p>{% endif %}
+  </section>
+
   <section>
     <h2>Google</h2>
     {% if google_problem == "missing" %}

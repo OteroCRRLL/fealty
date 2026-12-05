@@ -400,3 +400,9 @@ table.channels form { display: inline; }
 .setup-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .8rem; margin-top: .7rem; }
 .setup-form label { display: flex; flex-direction: column; gap: .3rem; font-size: .82rem; color: var(--muted); flex: 1 1 18rem; }
 .setup-form input { width: 100%; }
+
+/* Update notice (sidebar) and the Version section of the Status page */
+.side-alert.side-update { border-color: rgba(182, 219, 0, .4); background: var(--lime-tint); color: var(--lime); }
+.side-alert.side-update:hover { border-color: var(--lime); }
+.side-alert.side-update .alert-dot { background: var(--lime); }
+form.inline { display: inline-block; margin: .2rem .4rem .2rem 0; }

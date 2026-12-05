@@ -31,6 +31,8 @@ class EditableField:
     # Shown as a percentage on the page (stored as a 0-1 fraction).
     percent: bool = False
     integer: bool = False
+    # A checkbox (on/off).
+    boolean: bool = False
 
 
 EDITABLE: tuple[EditableField, ...] = (
@@ -80,6 +82,13 @@ EDITABLE: tuple[EditableField, ...] = (
         "Watched after",
         "Share of a video you must play for it to count as watched.",
         percent=True,
+    ),
+    EditableField(
+        "updates",
+        "check",
+        "Check for updates",
+        "Once a day, ask GitHub whether a newer Fealty release exists. No personal data is sent.",
+        boolean=True,
     ),
 )
 
@@ -183,9 +192,9 @@ def reset(settings: Settings, defaults: Settings) -> None:
     log.info("settings reset to config.toml")
 
 
-def form_values(settings: Settings) -> list[tuple[EditableField, float | int]]:
+def form_values(settings: Settings) -> list[tuple[EditableField, float | int | bool]]:
     """Current values as the page shows them (percentages as 0-100)."""
-    rows = []
+    rows: list[tuple[EditableField, float | int | bool]] = []
     for f in EDITABLE:
         value = getattr(_section(settings, f.section), f.key)
         rows.append((f, round(value * 100, 1) if f.percent else value))
@@ -198,6 +207,10 @@ def parse_form(form: dict[str, str]) -> dict[str, dict[str, Any]]:
     errors: dict[str, str] = {}
     for f in EDITABLE:
         raw = form.get(f"{f.section}.{f.key}")
+        if f.boolean:
+            # An unticked checkbox is simply missing from the form.
+            changes.setdefault(f.section, {})[f.key] = raw is not None
+            continue
         if raw is None or raw.strip() == "":
             continue
         try:

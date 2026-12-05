@@ -68,6 +68,11 @@ long_min_minutes = 40   # Session filter "Long": over 40 minutes ("Medium" is in
 [comments]
 page_size = 20  # Comments per page on the video page; each page costs 1 API unit.
 
+[updates]
+check = true                # Look for a newer Fealty release (also on the Settings page).
+check_interval_hours = 24
+repo = "OteroCRRLL/fealty"  # Where releases are published.
+
 [about]
 # Fealty's public pages: the sidebar links to the privacy policy (YouTube's policies ask for it).
 home_url = "https://oterocrrll.github.io/fealty/"

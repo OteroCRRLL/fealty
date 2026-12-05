@@ -30,6 +30,14 @@ if (Test-Path $config) {
         elseif ($section -eq "server" -and $line -match '^\s*host\s*=\s*"([^"]+)"') { $serverHost = $Matches[1] }
     }
 }
+# .env wins over config.toml, like in the app (and it survives updates: config.toml doesn't).
+$envFile = Join-Path $root ".env"
+if (Test-Path $envFile) {
+    foreach ($line in Get-Content $envFile) {
+        if ($line -match '^\s*FEALTY_SERVER__PORT\s*=\s*"?(\d+)"?\s*$') { $port = [int]$Matches[1] }
+        elseif ($line -match '^\s*FEALTY_SERVER__HOST\s*=\s*"?([^"\s]+)"?\s*$') { $serverHost = $Matches[1] }
+    }
+}
 $url = "http://${serverHost}:${port}"
 
 function Test-Fealty {

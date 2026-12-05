@@ -170,6 +170,15 @@ class PlayerSettings(BaseModel):
     shelf_size: int = Field(default=8, ge=1, le=50)
 
 
+class UpdateSettings(BaseModel):
+    """Update notices (see updates.py). Only published GitHub releases count."""
+
+    # Ask GitHub once in a while whether a newer release exists (no personal data is sent).
+    check: bool = True
+    check_interval_hours: float = Field(default=24.0, gt=0)
+    repo: str = Field(default="OteroCRRLL/fealty", pattern=r"^[\w.-]+/[\w.-]+$")
+
+
 class AboutSettings(BaseModel):
     """Fealty's public pages (GitHub Pages). YouTube's policies ask for the privacy policy to be
     reachable from the app at all times; the same URLs go in the Google project's branding."""
@@ -201,6 +210,7 @@ class Settings(BaseSettings):
     filters: FilterSettings = FilterSettings()
     comments: CommentSettings = CommentSettings()
     about: AboutSettings = AboutSettings()
+    updates: UpdateSettings = UpdateSettings()
 
     @property
     def oauth_redirect_uri(self) -> str:

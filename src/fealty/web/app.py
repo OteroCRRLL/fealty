@@ -84,6 +84,14 @@ from fealty.sync import (
     SyncService,
     scheduler_loop,
 )
+from fealty.updates import (
+    KIND_INSTALLER,
+    UpdateChecker,
+    UpdateLauncher,
+    exit_soon,
+    install_kind,
+    launch_installer,
+)
 from fealty.youtube import (
     REASON_NO_API_KEY,
     QuotaExhaustedError,
@@ -111,6 +119,9 @@ NOTICES: dict[str, tuple[str, str]] = {
     "catalog_started": ("ok", "Catalog download started. Reload the page to see progress."),
     "rss_started": ("ok", "Checking for new uploads. Reload the page in a moment."),
     "refresh_started": ("ok", "Refreshing the oldest video details. Reload the page in a moment."),
+    "update_checked": ("ok", "Checked for updates."),
+    "update_none": ("warn", "There is no newer release to install."),
+    "update_unsupported": ("warn", "This copy can't update itself: see the Version section."),
     "guests_started": ("ok", "Looking for guest channels. Reload the page in a minute."),
     "not_connected": ("warn", "Connect with Google first."),
     "settings_saved": ("ok", "Saved. The next Refresh of the feed uses the new values."),
@@ -185,11 +196,19 @@ def _localtime(value: datetime | None) -> str:
     return value.replace(tzinfo=UTC).astimezone().strftime("%Y-%m-%d %H:%M")
 
 
+# The folder Fealty runs from (pyproject.toml, docs/install.ps1, .env): src/fealty/web/app.py.
+APP_ROOT = Path(__file__).resolve().parents[3]
+UPDATE_LOOP_SECONDS = 3600  # how often the update loop wakes up to see if a check is due
+
+
 def create_app(
     settings: Settings,
     http: httpx.Client | None = None,
     clock: Clock = utcnow,
     start_scheduler: bool = True,
+    app_root: Path = APP_ROOT,
+    launch_update: UpdateLauncher = launch_installer,
+    exit_app: Callable[[], None] = exit_soon,
 ) -> FastAPI:
     # config.toml (+ .env) values, before the Settings page's changes: "Reset" goes back here.
     defaults = settings.model_copy(deep=True)
@@ -256,6 +275,9 @@ def create_app(
             "renew_days": renew_days,
             "home_url": settings.about.home_url,
             "privacy_url": settings.about.privacy_url,
+            "new_release": updater.status.latest
+            if settings.updates.check and updater.status.available
+            else None,
         }
 
     templates.env.globals["sidebar"] = sidebar
@@ -273,6 +295,23 @@ def create_app(
         return google is not None and google.store.status().connected
 
     scheduler_task: asyncio.Task[None] | None = None
+    updater = UpdateChecker(
+        http_client,
+        settings.updates.repo,
+        __version__,
+        timedelta(hours=settings.updates.check_interval_hours),
+        clock,
+    )
+    app_kind = install_kind(app_root)
+
+    async def update_loop() -> None:
+        while True:
+            try:
+                if settings.updates.check and updater.due():
+                    await asyncio.to_thread(updater.check)
+            except Exception:
+                log.exception("update check loop failed")
+            await asyncio.sleep(UPDATE_LOOP_SECONDS)
 
     def ensure_scheduler() -> None:
         """Start the background syncs once Google is set up (at startup or from the Setup page)."""
@@ -299,7 +338,12 @@ def create_app(
             },
         )
         ensure_scheduler()
+        update_task = asyncio.create_task(update_loop()) if start_scheduler else None
         yield
+        if update_task is not None:
+            update_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await update_task
         if scheduler_task is not None:
             scheduler_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -396,6 +440,10 @@ def create_app(
             "guests": guest_list,
             "guest_recommenders": guests.recommenders(g.channel_id for g in guest_list),
             "guest_settings": settings.guests,
+            "updates": updater.status,
+            "updates_on": settings.updates.check,
+            "app_kind": app_kind,
+            "token": setup_token,
         }
         return templates.TemplateResponse(request, "status.html", context)
 
@@ -938,6 +986,31 @@ def create_app(
         update_env_file(settings.env_path, {ENV_TESTING_TOKEN_DAYS: "0"})
         settings.google.testing_token_days = 0
         return RedirectResponse("/setup?notice=published_saved#publish", status_code=303)
+
+    # --- Updates ---------------------------------------------------------------------------
+    # Same guards as the Setup page: only from Fealty's own address, with the page's token.
+
+    @app.post("/updates/check", response_model=None)
+    async def updates_check(request: Request, token: Annotated[str, Form()] = "") -> Response:
+        if not setup_allowed(request, token):
+            return forbidden
+        await asyncio.to_thread(updater.check)
+        return RedirectResponse("/status?notice=update_checked#version", status_code=303)
+
+    @app.post("/updates/install", response_model=None)
+    def updates_install(request: Request, token: Annotated[str, Form()] = "") -> Response:
+        if not setup_allowed(request, token):
+            return forbidden
+        latest = updater.status.latest
+        if latest is None or not updater.status.available:
+            return RedirectResponse("/status?notice=update_none#version", status_code=303)
+        if app_kind != KIND_INSTALLER:
+            return RedirectResponse("/status?notice=update_unsupported#version", status_code=303)
+        launch_update(app_root, latest.tag)
+        exit_app()
+        return templates.TemplateResponse(
+            request, "updating.html", {"tag": latest.tag, "current": __version__}
+        )
 
     return app
 

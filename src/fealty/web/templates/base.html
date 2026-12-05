@@ -76,6 +76,12 @@
             <span class="alert-dot" aria-hidden="true"></span>
           </a>
         {% endif %}
+        {% if sb.new_release %}
+          <a class="side-alert side-update" href="/status#version" title="A newer Fealty release is available">
+            <span class="label">Update available: {{ sb.new_release.tag }}</span>
+            <span class="alert-dot" aria-hidden="true"></span>
+          </a>
+        {% endif %}
         <div class="label">
           <div class="quota" title="YouTube API units used today (resets at midnight Pacific Time)">
             <span>Quota</span><span>{{ sb.quota_used }} / {{ sb.quota_budget }}</span>

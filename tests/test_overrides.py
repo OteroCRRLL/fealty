@@ -17,6 +17,8 @@ def test_parse_form_handles_percentages_and_commas() -> None:
     assert changes == {
         "feed": {"size": 30, "fresh_share": 0.25},
         "player": {"watched_threshold": 0.805},
+        # An unticked checkbox is missing from the form: it means "off".
+        "updates": {"check": False},
     }
     assert isinstance(changes["feed"]["size"], int)
     with pytest.raises(overrides.OverrideError) as exc:

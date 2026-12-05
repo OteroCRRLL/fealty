@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Updating · Fealty{% endblock %}
+{% block body %}
+<main class="page narrow">
+  <h1 class="page-title">Updating to {{ tag }}…</h1>
+  <p>Fealty has closed and a window called <strong>Windows PowerShell</strong> is installing the new version.
+     This usually takes less than a minute. Your data and settings are kept.</p>
+  <p id="update-state" class="muted">Waiting for Fealty to start again…</p>
+  <p class="muted">If nothing happens after a few minutes, look at that window for a message, then start Fealty
+     from its desktop shortcut.</p>
+</main>
+<script>
+  // Fealty is back when /health answers with a different version: then open the feed.
+  const before = {{ current | tojson }};
+  const state = document.getElementById("update-state");
+  async function poll() {
+    try {
+      const resp = await fetch("/health", { cache: "no-store" });
+      if (resp.ok) {
+        const body = await resp.json();
+        if (body.version !== before) {
+          state.textContent = "Done: Fealty " + body.version + ". Opening…";
+          setTimeout(() => { window.location.href = "/"; }, 1200);
+          return;
+        }
+      }
+    } catch (e) { /* still closed: keep waiting */ }
+    setTimeout(poll, 2000);
+  }
+  setTimeout(poll, 3000);
+</script>
+{% endblock %}

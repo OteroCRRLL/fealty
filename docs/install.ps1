@@ -6,24 +6,29 @@
 
 .DESCRIPTION
   1. Installs uv (https://docs.astral.sh/uv/) if it is missing. uv brings the right Python.
-  2. Downloads the latest Fealty from GitHub into %USERPROFILE%\Fealty (no Git needed).
+  2. Downloads the latest Fealty release from GitHub into %USERPROFILE%\Fealty (no Git
+     needed). Before the first release exists, it takes the main branch.
      Updating keeps your data: .env, data\ and logs\ are never touched.
   3. Installs its dependencies, creates the "Fealty" desktop shortcut and starts it.
      The first time, Fealty opens its Setup page.
 
   Options (environment variables, set before running):
     FEALTY_INSTALL_DIR      install somewhere else (default: %USERPROFILE%\Fealty)
-    FEALTY_INSTALL_REF      branch or tag to install (default: main)
+    FEALTY_INSTALL_REF      tag or branch to install (default: the latest release)
     FEALTY_INSTALL_NO_START set to 1 to skip the desktop shortcut and starting the app
+    FEALTY_INSTALL_WAIT     set to 1 by Fealty's "Update" button: wait for Fealty to close
+                            instead of refusing, and don't open a new browser tab
 #>
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"  # Invoke-WebRequest is very slow with the progress bar
 
 $repo = "OteroCRRLL/fealty"
-$ref = if ($env:FEALTY_INSTALL_REF) { $env:FEALTY_INSTALL_REF } else { "main" }
+$ref = $env:FEALTY_INSTALL_REF
 $dir = if ($env:FEALTY_INSTALL_DIR) { $env:FEALTY_INSTALL_DIR } else { Join-Path $HOME "Fealty" }
 $noStart = $env:FEALTY_INSTALL_NO_START -eq "1"
+$wait = $env:FEALTY_INSTALL_WAIT -eq "1"
+$waitSeconds = 90
 
 function Write-Step($text) { Write-Host "`n==> $text" -ForegroundColor Magenta }
 # Errors are thrown and shown as one short message at the end. (No "exit": with "| iex" it
@@ -34,6 +39,9 @@ function Install-Fealty {
 Write-Host "Fealty installer. Folder: $dir"
 
 # --- Safety checks ----------------------------------------------------------------------------
+if (Test-Path (Join-Path $dir ".git")) {
+    Stop-Install "$dir is a Git copy (a developer's folder). Update it with 'git pull' and 'uv sync'."
+}
 if (Test-Path $dir) {
     $pyproject = Join-Path $dir "pyproject.toml"
     if (-not ((Test-Path $pyproject) -and (Select-String -Path $pyproject -Pattern '^name = "fealty"' -Quiet))) {
@@ -44,8 +52,16 @@ if (Test-Path $dir) {
 }
 # Updating the copy that is running would fail halfway: its files are in use.
 $venv = Join-Path $dir ".venv"
-$running = Get-Process -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -and $_.Path.StartsWith($venv, [StringComparison]::OrdinalIgnoreCase) }
+function Get-Running {
+    Get-Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($venv, [StringComparison]::OrdinalIgnoreCase) }
+}
+if ($wait) {
+    Write-Host "Waiting for Fealty to close..."
+    $deadline = (Get-Date).AddSeconds($waitSeconds)
+    while ((Get-Running) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+}
+$running = Get-Running
 if ($running) { Stop-Install "Fealty is running. Close its window (called 'Fealty') and run the installer again." }
 
 # --- 1. uv --------------------------------------------------------------------------------------
@@ -64,7 +80,18 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { Stop-Install "uv was installed but can't be found. Open a new window and try again." }
 Write-Host (uv --version)
 
-# --- 2. Download --------------------------------------------------------------------------------
+# --- 2. Which version -----------------------------------------------------------------------
+if (-not $ref) {
+    try {
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" `
+            -Headers @{ "User-Agent" = "fealty-installer"; "Accept" = "application/vnd.github+json" }
+        $ref = $release.tag_name
+    } catch {
+        $ref = "main"  # no release published yet
+    }
+}
+
+# --- 3. Download --------------------------------------------------------------------------------
 Write-Step "Downloading Fealty ($ref)"
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("fealty-install-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory $tmp | Out-Null
@@ -84,7 +111,7 @@ try {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
 
-# --- 3. Dependencies ----------------------------------------------------------------------------
+# --- 4. Dependencies ----------------------------------------------------------------------------
 Write-Step "Installing Python and dependencies (the first time takes a minute)"
 Push-Location $dir
 try {
@@ -94,14 +121,16 @@ try {
     Pop-Location
 }
 
-# --- 4. Shortcut and start ----------------------------------------------------------------------
+# --- 5. Shortcut and start ----------------------------------------------------------------------
 if ($noStart) {
     Write-Host "`nFealty is installed in $dir." -ForegroundColor Green
     return
 }
 Write-Step "Creating the desktop shortcut and starting Fealty"
 powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir "scripts\install-shortcut.ps1")
-powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir "scripts\start-fealty.ps1")
+$startArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $dir "scripts\start-fealty.ps1"))
+if ($wait) { $startArgs += "-NoBrowser" }  # the "Updating" page is already open and reloads itself
+powershell @startArgs
 
 Write-Host @"
 
@@ -117,4 +146,5 @@ try {
 } catch {
     Write-Host "`n$($_.Exception.Message)" -ForegroundColor Red
     Write-Host "Fealty was not installed. Nothing of yours was deleted." -ForegroundColor Red
+    if ($wait) { Read-Host "Press Enter to close this window" }  # opened by the Update button
 }
