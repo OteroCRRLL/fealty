@@ -10,8 +10,7 @@
   <h1 class="page-title">Set up Fealty</h1>
   <p class="muted">
     Fealty reads your subscriptions through your own (free) Google Cloud project.
-    The <a href="{{ guide_url }}" target="_blank" rel="noopener">step-by-step guide</a> shows what to click in Google Cloud;
-    this page saves the values and checks each step.
+    Follow the steps in order: this page tells you what to click, saves the values and checks each step.
   </p>
 
   {% if notice %}<div class="notice {{ notice[0] }}">{{ notice[1] }}</div>{% endif %}
@@ -19,15 +18,87 @@
 
   <ol class="steps">
     {# 1. Google Cloud project #}
-    <li class="step">
+    <li class="step" id="google-cloud">
       <h2>{{ mark("ok" if configured else "info") }} 1. Your Google Cloud project</h2>
-      <p>Create the project, enable <strong>YouTube Data API v3</strong> and fill in the consent screen:
-         <a href="{{ guide_url }}" target="_blank" rel="noopener">guide, steps 1–3</a>.</p>
-      <p>When the guide asks for the <strong>authorised redirect URI</strong> of the OAuth client, use exactly:</p>
-      <div class="copy-row">
-        <code id="redirect-uri">{{ redirect_uri }}</code>
-        <button type="button" class="btn small" data-copy="redirect-uri">Copy</button>
-      </div>
+      <p>A free space in Google where you give Fealty permission to read your subscriptions.
+         About 15 minutes, once. Each link below opens the right page in Google Cloud (in a new tab);
+         menu names can differ slightly, and they appear in your account's language.</p>
+      <p class="warn-text"><strong>It's free: Google never needs a card for this.</strong> If it asks for a
+         payment, a billing account or a "free trial", close that and use the links below.</p>
+      <details class="cloud-steps"{% if not configured %} open{% endif %}>
+        <summary>{% if configured %}Show the Google Cloud steps again{% else %}The steps, in order{% endif %}</summary>
+        <ol>
+          <li>
+            <h3>Create the project</h3>
+            <p><a href="{{ project_create_url }}" target="_blank" rel="noopener">Open "New project"</a>
+               and sign in with the Google account you use on YouTube (accept the terms if asked).
+               Name: <strong>fealty</strong>. Location: leave <strong>No organisation</strong>. Press <strong>Create</strong>.</p>
+            <p>Wait a few seconds, then check that the top bar says <strong>fealty</strong>
+               (if not, choose it in the project selector next to the Google Cloud logo).
+               Every step below happens inside this project.</p>
+          </li>
+          <li>
+            <h3>Turn on YouTube</h3>
+            <p><a href="{{ api_library_url }}" target="_blank" rel="noopener">Open YouTube Data API v3</a>
+               → <strong>Enable</strong>.</p>
+          </li>
+          <li>
+            <h3>The login screen</h3>
+            <p>This is the screen Google shows when you connect Fealty.
+               <a href="{{ auth_overview_url }}" target="_blank" rel="noopener">Open Google Auth Platform</a>
+               → <strong>Get started</strong>, and fill in, pressing <strong>Next</strong> each time:</p>
+            <ul>
+              <li>App name: <strong>Fealty</strong>. Support email: yours.</li>
+              <li>Audience: <strong>External</strong>.</li>
+              <li>Contact email: yours.</li>
+              <li>Tick the user data policy → <strong>Continue</strong> → <strong>Create</strong>.</li>
+            </ul>
+          </li>
+          <li>
+            <h3>Fealty's public pages</h3>
+            <p><a href="{{ branding_url }}" target="_blank" rel="noopener">Open Branding</a>,
+               paste these values in their fields, then <strong>Save</strong> at the bottom of the page:</p>
+            <dl class="copy-list">
+              <dt>Application home page</dt>
+              <dd><code id="home-url">{{ home_url }}</code>
+                  <button type="button" class="btn small" data-copy="home-url">Copy</button></dd>
+              <dt>Application privacy policy link</dt>
+              <dd><code id="privacy-url">{{ privacy_url }}</code>
+                  <button type="button" class="btn small" data-copy="privacy-url">Copy</button></dd>
+              <dt>Terms of service link (if asked)</dt>
+              <dd><code id="terms-url">{{ home_url }}</code>
+                  <button type="button" class="btn small" data-copy="terms-url">Copy</button></dd>
+              <dt>Authorised domains → <strong>Add domain</strong></dt>
+              <dd><code id="authorized-domain">{{ authorized_domain }}</code>
+                  <button type="button" class="btn small" data-copy="authorized-domain">Copy</button></dd>
+            </dl>
+            <p class="muted small">These pages describe Fealty itself, so they are valid for your copy too:
+               your data stays on this computer.</p>
+          </li>
+          <li>
+            <h3>Publish (so you don't log in every week)</h3>
+            <p><a href="{{ audience_url }}" target="_blank" rel="noopener">Open Audience</a>
+               → <strong>Publish app</strong> → <strong>Confirm</strong>. It should say <strong>In production</strong>.</p>
+            <p class="muted small">If Google says the app needs verification, <strong>don't ask for it</strong>: it isn't
+               needed for your own use. If it won't let you publish, skip this: Fealty still works, you'll just
+               log in again once a week.</p>
+          </li>
+          <li>
+            <h3>The key for Fealty</h3>
+            <p><a href="{{ clients_url }}" target="_blank" rel="noopener">Open Clients</a>
+               → <strong>Create client</strong>. Application type: <strong>Web application</strong>.
+               Name: <strong>Fealty local</strong>.</p>
+            <p>Under <strong>Authorised redirect URIs</strong> → <strong>Add URI</strong>, paste exactly:</p>
+            <div class="copy-row">
+              <code id="redirect-uri">{{ redirect_uri }}</code>
+              <button type="button" class="btn small" data-copy="redirect-uri">Copy</button>
+            </div>
+            <p>Press <strong>Create</strong>. Google shows a <strong>Client ID</strong> and a <strong>Client secret</strong>:
+               <strong>keep that window open</strong> and paste both in step 2 below.</p>
+          </li>
+        </ol>
+      </details>
+      <p class="muted small">The same steps, with more detail: <a href="{{ guide_url }}" target="_blank" rel="noopener">setup guide</a>.</p>
     </li>
 
     {# 2. OAuth client #}
@@ -42,7 +113,8 @@
              (you will log in again).</p>
         {% endif %}
         <p>Paste the two values Google showed when you created the client
-           (<a href="{{ credentials_url }}" target="_blank" rel="noopener">Clients page</a>).
+           (<a href="{{ clients_url }}" target="_blank" rel="noopener">Clients page</a>; if you closed
+           that window, open your client there and add a new secret).
            Fealty keeps them in <code>{{ env_path }}</code> and never shows the secret again.</p>
         <form method="post" action="/setup/google" class="setup-form" autocomplete="off">
           <input type="hidden" name="token" value="{{ token }}">
@@ -102,8 +174,8 @@
         <p class="ok">Your project is published: the login doesn't expire every 7 days.</p>
       {% else %}
         <p>While your project is in <strong>Testing</strong>, Google ends the login every 7 days.
-           To avoid it, follow <a href="{{ guide_url }}#3-configure-the-consent-screen-google-auth-platform" target="_blank" rel="noopener">guide step 3</a>:
-           fill in the branding and <a href="{{ audience_url }}" target="_blank" rel="noopener">publish the app</a>.
+           To avoid it, do "Fealty's public pages" and "Publish" in <a href="#google-cloud">step 1</a>
+           (<a href="{{ audience_url }}" target="_blank" rel="noopener">publish the app</a>).
            Then connect again once (logins given in Testing keep expiring).</p>
         <form method="post" action="/setup/published">
           <input type="hidden" name="token" value="{{ token }}">

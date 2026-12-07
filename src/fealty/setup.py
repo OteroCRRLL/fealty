@@ -38,6 +38,10 @@ ENV_HEADER = (
 API_LIBRARY_URL = "https://console.cloud.google.com/apis/library/youtube.googleapis.com"
 CREDENTIALS_URL = "https://console.cloud.google.com/apis/credentials"
 AUDIENCE_URL = "https://console.cloud.google.com/auth/audience"
+PROJECT_CREATE_URL = "https://console.cloud.google.com/projectcreate"
+AUTH_OVERVIEW_URL = "https://console.cloud.google.com/auth/overview"
+BRANDING_URL = "https://console.cloud.google.com/auth/branding"
+CLIENTS_URL = "https://console.cloud.google.com/auth/clients"
 
 # "123456789012-abc...xyz.apps.googleusercontent.com"
 CLIENT_ID_RE = re.compile(r"^[0-9]+-[0-9a-z]+\.apps\.googleusercontent\.com$")

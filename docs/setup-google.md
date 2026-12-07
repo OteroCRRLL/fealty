@@ -4,7 +4,12 @@ Fealty reads your YouTube subscriptions through **your own** Google Cloud projec
 area where Google lets you create an "OAuth client" (the thing that lets an app ask for your
 permission). **Do not add a billing account**: without one, Google cannot charge anything.
 
-How it works: you click through steps 1 to 4 in Google Cloud, then paste two values into
+> **It's free: Google never needs a card for this.** If Google asks for a payment, a billing account
+> or a "free trial" (the Google Cloud home page pushes it), you are in the wrong place: close it and
+> open https://console.cloud.google.com directly.
+
+How it works: Fealty's **Setup page** has these same steps with direct links and **Copy** buttons.
+You click through steps 1 to 4 in Google Cloud, then paste two values into
 Fealty's **Setup page** (step 5). The Setup page saves them, checks each step and tells you what
 to fix. You don't need to edit any file.
 

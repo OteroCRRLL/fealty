@@ -186,6 +186,25 @@ def test_first_run_opens_the_setup_page(first_run: tuple[FastAPI, TestClient]) -
     assert 'action="/setup/google"' in page
 
 
+def test_setup_page_has_every_google_cloud_value_to_paste(
+    first_run: tuple[FastAPI, TestClient], settings: Settings
+) -> None:
+    # Regression: the branding values (home page, privacy policy, domain) were only in the guide,
+    # so people following the Setup page didn't know what to fill in.
+    _, client = first_run
+    page = client.get("/setup").text
+    for value in (
+        f'id="home-url">{settings.about.home_url}<',
+        f'id="privacy-url">{settings.about.privacy_url}<',
+        'id="authorized-domain">oterocrrll.github.io<',
+    ):
+        assert value in page
+    for link in ("/projectcreate", "/auth/overview", "/auth/branding", "/auth/clients"):
+        assert f"https://console.cloud.google.com{link}" in page
+    assert "never needs a card" in page
+    assert '<details class="cloud-steps" open>' in page  # open until Google is set up
+
+
 def test_setup_saves_google_values_and_connects_without_a_restart(
     first_run: tuple[FastAPI, TestClient], settings: Settings
 ) -> None:

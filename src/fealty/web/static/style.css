@@ -434,6 +434,18 @@ table.channels form { display: inline; }
 .copy-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .copy-row code { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .35rem .6rem; }
 .btn.small { padding: .3rem .7rem; font-size: .8rem; }
+.cloud-steps { margin: .8rem 0 .4rem; }
+.cloud-steps summary { cursor: pointer; font-weight: 600; color: var(--violet-text); }
+.cloud-steps > ol { margin: .8rem 0 0; padding-left: 1.4rem; }
+.cloud-steps > ol > li { margin-bottom: 1rem; padding-left: .2rem; }
+.cloud-steps > ol > li::marker { font-weight: 700; color: var(--violet-text); }
+.cloud-steps h3 { font-size: .95rem; margin: 0 0 .3rem; }
+.cloud-steps ul { margin: .3rem 0; padding-left: 1.2rem; line-height: 1.6; }
+.copy-list { display: grid; grid-template-columns: minmax(10rem, max-content) 1fr; gap: .5rem .9rem; align-items: center; margin: .6rem 0; }
+.copy-list dt { font-size: .85rem; color: var(--muted); }
+.copy-list dd { margin: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.copy-list code { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .3rem .55rem; word-break: break-all; }
+@media (max-width: 640px) { .copy-list { grid-template-columns: 1fr; } .copy-list dd { margin-bottom: .4rem; } }
 .setup-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .8rem; margin-top: .7rem; }
 .setup-form label { display: flex; flex-direction: column; gap: .3rem; font-size: .82rem; color: var(--muted); flex: 1 1 18rem; }
 .setup-form input { width: 100%; }

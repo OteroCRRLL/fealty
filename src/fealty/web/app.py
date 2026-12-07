@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, Form, Request, Response, UploadFile
@@ -71,6 +71,9 @@ from fealty.retention import forget_account_data, purge_expired
 from fealty.setup import (
     API_LIBRARY_URL,
     AUDIENCE_URL,
+    AUTH_OVERVIEW_URL,
+    BRANDING_URL,
+    CLIENTS_URL,
     CREDENTIALS_URL,
     ENV_API_KEY,
     ENV_CLIENT_ID,
@@ -78,6 +81,7 @@ from fealty.setup import (
     ENV_REMOTE_PIN_HASH,
     ENV_TESTING_TOKEN_DAYS,
     ENV_TOKEN_KEY,
+    PROJECT_CREATE_URL,
     KeyCheck,
     api_disabled_in,
     api_key_problem,
@@ -1028,6 +1032,13 @@ def create_app(
             "api_library_url": API_LIBRARY_URL,
             "credentials_url": CREDENTIALS_URL,
             "audience_url": AUDIENCE_URL,
+            "project_create_url": PROJECT_CREATE_URL,
+            "auth_overview_url": AUTH_OVERVIEW_URL,
+            "branding_url": BRANDING_URL,
+            "clients_url": CLIENTS_URL,
+            "home_url": settings.about.home_url,
+            "privacy_url": settings.about.privacy_url,
+            "authorized_domain": urlsplit(settings.about.home_url).hostname or "",
             "env_path": str(settings.env_path),
         }
 
