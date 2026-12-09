@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-8b3fe0)](LICENSE)
 [![Windows · Docker](https://img.shields.io/badge/runs_on-Windows_·_Docker-555)](#getting-started)
 
-**A loyal player for your YouTube subscriptions: only the channels you follow, shuffled fairly,
+**A loyal player for your YouTube subscriptions: the channels you follow, shuffled fairly,
 no Shorts, no algorithm.**
 
 YouTube's home page tends to show the same few big channels, buries smaller creators you
@@ -13,7 +13,7 @@ subscribed to, fills the gaps with Shorts and recommendations, and keeps bringin
 you already watched. Fealty is a small app that runs on your own computer and builds the feed
 the other way round:
 
-- **Only your subscriptions.** Synced from your Google account, kept up to date automatically.
+- **Your subscriptions.** Synced from your Google account, kept up to date automatically.
 - **Fair and random.** Every channel gets its turn, whether it uploads daily or once a month.
   Nothing learns from what you click: only your explicit actions change the feed.
 - **New uploads get a share** of every feed (30% by default); older videos still turn up, with
@@ -25,8 +25,9 @@ the other way round:
 - **Import your YouTube history** (Google Takeout) so videos you already watched on YouTube never
   show up. The file is read on your PC and not kept; one click undoes it.
 - **Filters** by length, new uploads only, or a single channel. Star a channel to boost its new videos.
-- **A few guests (optional):** channels you don't follow, but that several of your creators
-  recommend, clearly labelled.
+- **A few guests:** channels you don't follow, but that at least two of your creators recommend
+  on their channel page or in their videos. 1 in 10 cards, clearly labelled, never based on what
+  you click. Turn them off in Settings → Guests, or dismiss one with "Not interested".
 - **Private and free.** Your data stays in a local SQLite file; it uses YouTube's official API
   within the free daily quota.
 
