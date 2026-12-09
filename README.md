@@ -34,6 +34,7 @@ the other way round:
 ## Getting started
 
 You need Windows and a Google account. Setup takes about 2 minutes.
+(Linux, macOS or a home server? Use [Docker](docs/docker.md).)
 
 1. **Install:** open PowerShell, paste this line and press Enter:
 

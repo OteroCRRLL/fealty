@@ -17,6 +17,11 @@ from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 CONFIG_PATH_ENV = "FEALTY_CONFIG"
+# Listening on every network (Docker); the login then returns to this computer instead.
+ANY_ADDRESS = frozenset({"0.0.0.0", "::"})
+LOOPBACK = "127.0.0.1"
+# Where .env is (default: the current folder). Docker keeps it in the data volume.
+ENV_FILE_ENV = "FEALTY_ENV_FILE"
 DEFAULT_CONFIG_FILE = "config.toml"
 DEFAULT_ENV_FILE = ".env"
 # Fealty's shared Google client, next to config.toml; added to releases, never committed.
@@ -29,6 +34,11 @@ LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 class ServerSettings(BaseModel):
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
+    # Addresses ("host:port") that count as this computer: no PIN, Setup page allowed. For
+    # Fealty on a server of your home network, e.g. ["my-nas:8000"] (Docker). When set, ONLY
+    # these count (not 127.0.0.1, which another device could fake). Everyone who can open
+    # them gets full access: only addresses of your own network, never one on the internet.
+    local_addresses: list[str] = []
 
 
 class DatabaseSettings(BaseModel):
@@ -292,7 +302,9 @@ class Settings(BaseSettings):
 
     @property
     def oauth_redirect_uri(self) -> str:
-        return f"http://{self.server.host}:{self.server.port}{self.google.redirect_path}"
+        # "Every network" (Docker) is where Fealty listens, not an address to send a browser to.
+        host = LOOPBACK if self.server.host in ANY_ADDRESS else self.server.host
+        return f"http://{host}:{self.server.port}{self.google.redirect_path}"
 
     # Where the TOML values came from; shown on the status page.
     config_file: Path | None = None
@@ -330,7 +342,6 @@ def load_settings(config_path: Path | None = None, env_file: Path | None = None)
         shared = _read_toml(shared_file).get("google", {})
         google = values.setdefault("google", {})
         google.update({key: shared[key] for key in SHARED_CLIENT_KEYS if key in shared})
-    values["env_path"] = (env_file or Path(DEFAULT_ENV_FILE)).resolve()
-    if env_file is not None:
-        return Settings(_env_file=env_file, **values)  # type: ignore[call-arg]
-    return Settings(**values)
+    env_file = env_file or Path(os.environ.get(ENV_FILE_ENV, DEFAULT_ENV_FILE))
+    values["env_path"] = env_file.resolve()
+    return Settings(_env_file=env_file, **values)  # type: ignore[call-arg]

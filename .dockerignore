@@ -1,0 +1,22 @@
+# Never in the image: your data, secrets and local tools.
+.env
+.env.*
+data/
+logs/
+.venv/
+.git/
+.github/
+.pytest_cache/
+.ruff_cache/
+**/__pycache__/
+*.db
+fealty.zip
+tests/
+docs/
+scripts/
+# Markdown notes at the top level (README.md is kept: pyproject.toml needs it).
+/*.md
+!README.md
+.claude/
+# shared-client.toml is NOT ignored: a release includes it, and the image then has the
+# one-click "Connect with Google".

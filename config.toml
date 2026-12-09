@@ -4,6 +4,9 @@
 [server]
 host = "127.0.0.1"   # Only reachable from this PC.
 port = 8000
+# Other addresses that count as this PC (no PIN, Setup allowed), e.g. ["my-nas:8000"] for Fealty
+# in Docker on another machine of your home network. Never an address reachable from the internet.
+local_addresses = []
 
 [database]
 path = "data/fealty.db"

@@ -127,7 +127,14 @@ def test_check_is_due_once_per_interval(
     assert checker.due()
 
 
-def test_install_kind(tmp_path: Path) -> None:
+def test_install_kind_in_docker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FEALTY_IN_DOCKER", "1")
+    (tmp_path / ".git").mkdir()
+    assert install_kind(tmp_path) == "docker"
+
+
+def test_install_kind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("FEALTY_IN_DOCKER", raising=False)
     assert install_kind(tmp_path) == KIND_OTHER
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "install.ps1").write_text("#", encoding="utf-8")

@@ -1,0 +1,30 @@
+# Fealty with Docker Compose. See docs/docker.md.
+#
+#   docker compose up -d
+#
+# Then open http://127.0.0.1:8000 on this computer.
+services:
+  fealty:
+    build: .
+    container_name: fealty
+    restart: unless-stopped
+    ports:
+      # Keep both numbers equal: Google sends the login back to this port. To use another one,
+      # change both and set FEALTY_SERVER__PORT below to the same number.
+      # "127.0.0.1:" = only this computer. On a server of your home network, remove it
+      # ("8000:8000") AND set FEALTY_SERVER__LOCAL_ADDRESSES below: without it, any device of
+      # the network could reach the Setup page (see docs/docker.md).
+      - "127.0.0.1:8000:8000"
+    environment:
+      FEALTY_SERVER__PORT: "8000"
+      # Addresses that count as "this computer" (no PIN, Setup allowed), e.g. '["my-nas:8000"]'.
+      # When set, only these count. Only addresses of your home network, never the internet.
+      FEALTY_SERVER__LOCAL_ADDRESSES: "[]"
+    volumes:
+      # Named volumes (not folders): they keep the container's file permissions on every system.
+      - fealty-data:/app/data
+      - fealty-logs:/app/logs
+
+volumes:
+  fealty-data:
+  fealty-logs:

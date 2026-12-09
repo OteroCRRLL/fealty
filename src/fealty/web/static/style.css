@@ -436,6 +436,8 @@ table.channels form { display: inline; }
 .copy-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .copy-row code { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .35rem .6rem; }
 .btn.small { padding: .3rem .7rem; font-size: .8rem; }
+.paste-login { margin-top: .9rem; }
+.paste-login summary { cursor: pointer; color: var(--violet-text); font-size: .88rem; }
 .own-project { margin: 1.5rem 0; border: 1px dashed var(--border); border-radius: var(--radius); padding: .9rem 1.25rem; }
 .own-project > summary { cursor: pointer; font-weight: 600; color: var(--violet-text); }
 .own-project .steps { margin: 1rem 0 0; }

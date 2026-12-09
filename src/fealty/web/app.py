@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, Form, Request, Response, UploadFile
@@ -30,7 +30,7 @@ from fealty import __version__, db, overrides
 from fealty.catalog import RssClient, channel_stats
 from fealty.clock import Clock, utcnow
 from fealty.comments import ORDER_TOP, REASON_DISABLED, CommentService
-from fealty.config import Settings, load_settings
+from fealty.config import ANY_ADDRESS, Settings, load_settings
 from fealty.feed import SessionFilters
 from fealty.feed_service import (
     FeedNotFoundError,
@@ -164,6 +164,11 @@ NOTICES: dict[str, tuple[str, str]] = {
 SETUP_NOTICES: dict[str, tuple[str, str]] = {
     "google_saved": ("ok", "Saved. Now connect with Google (step 3)."),
     "already_configured": ("warn", "Google is already set up. To change it, edit .env."),
+    "paste_not_login": (
+        "bad",
+        "That address isn't Google's answer: copy the whole address from the browser's bar "
+        "after allowing access (it starts with http://127.0.0.1 and contains code=).",
+    ),
     "published_saved": ("ok", "Noted: no more 7-day countdown in the sidebar."),
 }
 
@@ -456,10 +461,17 @@ def create_app(
     # --- Local (this PC) or remote (the phone, through Tailscale) ---------------------------
     # Forms that change the setup carry this per-run token (see the Setup page section).
     setup_token = secrets.token_urlsafe(32)
-    local_hosts = {
-        f"{host}:{settings.server.port}"
-        for host in ("127.0.0.1", "localhost", settings.server.host)
-    }
+    # Decided from the Host header, which a device that can reach Fealty may fake. Fine when
+    # only this computer can reach it (the default). On a server published to the network the
+    # owner lists the trusted addresses, and then only those count: not 127.0.0.1.
+    if settings.server.local_addresses:
+        local_hosts = set(settings.server.local_addresses)
+    else:
+        local_hosts = {
+            f"{host}:{settings.server.port}"
+            for host in ("127.0.0.1", "localhost", settings.server.host)
+            if host not in ANY_ADDRESS  # "every network" is not an address of this computer
+        }
     remote_sessions = RemoteSessions(sessions, settings.remote, clock)
     lockout = Lockout(settings.remote, clock)
     # Reachable from the phone before the PIN (the sign-in page and what it needs to look right).
@@ -971,6 +983,11 @@ def create_app(
         code: str = "",
         error: str = "",
     ) -> RedirectResponse:
+        return finish_login(background, state, code, error)
+
+    def finish_login(
+        background: BackgroundTasks, state: str, code: str, error: str
+    ) -> RedirectResponse:
         if google is None:
             return redirect("not_connected")
         if error:
@@ -989,6 +1006,24 @@ def create_app(
         log.info("google connected", extra={"scope": token.scope})
         background.add_task(_after_login, google.sync)
         return redirect("connected")
+
+    @app.post("/auth/paste", response_model=None)
+    def auth_paste(
+        request: Request,
+        background: BackgroundTasks,
+        token: Annotated[str, Form()] = "",
+        url: Annotated[str, Form()] = "",
+    ) -> Response:
+        """Fealty on another computer: Google sends the browser back to 127.0.0.1 (the
+        computer you are on), where nothing answers. The address in the browser's bar still
+        carries the answer: pasted here, it finishes the login."""
+        if not setup_allowed(request, token):
+            return forbidden
+        query = parse_qs(urlsplit(url.strip()).query)
+        state, code, error = (query.get(k, [""])[0] for k in ("state", "code", "error"))
+        if not (state and (code or error)):
+            return RedirectResponse("/setup?notice=paste_not_login#connect", status_code=303)
+        return finish_login(background, state, code, error)
 
     @app.post("/auth/disconnect")
     def disconnect() -> RedirectResponse:

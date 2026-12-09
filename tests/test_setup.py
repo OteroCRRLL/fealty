@@ -437,3 +437,86 @@ def test_sidebar_says_when_the_shared_quota_is_used_up(
     assert 'href="/setup#api-key">Use your own API key' in page
     app.state.google.youtube.quota.pause_until_reset()
     assert "The shared quota of all Fealty users is used up today." in client.get("/setup").text
+
+
+def test_paste_the_address_to_connect_from_another_computer(
+    shared_run: tuple[FastAPI, TestClient], router: respx.Router
+) -> None:
+    """Fealty in Docker on another machine: Google's answer lands on the browser's own
+    127.0.0.1, so the user pastes that address on the Setup page instead."""
+    _, client = shared_run
+    fakes.mock_token(router, fakes.token_ok("access-1", refresh_token="refresh-1"))
+    fakes.mock_subscriptions(router, [[]])
+    login = client.get("/auth/login").headers["location"]
+    state = parse_qs(urlparse(login).query)["state"][0]
+    token = _token(client.get("/setup").text)
+    wrong = client.post("/auth/paste", data={"token": token, "url": "https://example.com/"})
+    assert "notice=paste_not_login" in wrong.headers["location"]
+    pasted = f"http://127.0.0.1:8000/auth/callback?state={state}&code=abc&scope=x"
+    resp = client.post("/auth/paste", data={"token": token, "url": pasted})
+    assert "connected" in resp.headers["location"]
+    assert client.get("/health").json()["google_connected"] is True
+
+
+def test_paste_needs_the_setup_token(shared_run: tuple[FastAPI, TestClient]) -> None:
+    _, client = shared_run
+    resp = client.post("/auth/paste", data={"token": "nope", "url": "http://x/?state=a&code=b"})
+    assert resp.status_code == 403
+
+
+def test_local_addresses_count_as_this_computer(settings: Settings, http: httpx.Client) -> None:
+    settings.server.local_addresses = ["my-nas:8000"]
+    app = create_app(settings, http=http, start_scheduler=False)
+    with TestClient(app, base_url="http://my-nas:8000") as client:
+        assert client.get("/setup").status_code == 200  # no PIN asked
+    with TestClient(app, base_url="http://other-host:8000") as client:
+        assert client.get("/setup").status_code != 200
+
+
+def test_with_local_addresses_a_faked_loopback_host_is_not_trusted(
+    settings: Settings, http: httpx.Client
+) -> None:
+    """Regression (review): on a server published to the home network, another device could
+    send ``Host: 127.0.0.1:8000`` and skip the PIN. With trusted addresses listed, only they
+    count."""
+    settings.server.local_addresses = ["my-nas:8000"]
+    settings.server.port = 8000
+    app = create_app(settings, http=http, start_scheduler=False)
+    for faked in ("http://127.0.0.1:8000", "http://localhost:8000"):
+        with TestClient(app, base_url=faked) as client:
+            assert client.get("/setup").status_code != 200, faked
+
+
+def test_listening_everywhere_is_not_a_trusted_address(
+    settings: Settings, http: httpx.Client
+) -> None:
+    settings.server.host = "0.0.0.0"
+    settings.server.port = 8000
+    app = create_app(settings, http=http, start_scheduler=False)
+    with TestClient(app, base_url="http://0.0.0.0:8000") as client:
+        assert client.get("/setup").status_code != 200
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
+        assert client.get("/setup").status_code == 200  # the default: this computer only
+
+
+def test_a_trusted_address_through_a_proxy_is_still_remote(
+    settings: Settings, http: httpx.Client
+) -> None:
+    settings.server.local_addresses = ["my-nas:8000"]
+    app = create_app(settings, http=http, start_scheduler=False)
+    with TestClient(app, base_url="http://my-nas:8000") as client:
+        resp = client.get("/setup", headers={"X-Forwarded-For": "203.0.113.9"})
+        assert resp.status_code != 200
+
+
+def test_pasting_a_cancelled_login(
+    shared_run: tuple[FastAPI, TestClient],
+) -> None:
+    _, client = shared_run
+    login = client.get("/auth/login").headers["location"]
+    state = parse_qs(urlparse(login).query)["state"][0]
+    token = _token(client.get("/setup").text)
+    pasted = f"http://127.0.0.1:8000/auth/callback?state={state}&error=access_denied"
+    resp = client.post("/auth/paste", data={"token": token, "url": pasted})
+    assert "login_cancelled" in resp.headers["location"]
+    assert client.get("/health").json()["google_connected"] is False

@@ -145,6 +145,19 @@
         <p class="muted small">If Google shows <code>redirect_uri_mismatch</code>, the redirect URI of step 1 is missing
            from your OAuth client or is written differently.</p>
         {% endif %}
+        <details class="paste-login">
+          <summary>Fealty runs on another computer (Docker, a server)?</summary>
+          <p class="small">After you allow access, Google sends your browser to <code>http://127.0.0.1:…</code>, which is
+             the computer you are on, not the one running Fealty: the page won't load ("This site can't be reached").
+             That's expected. Copy the <strong>whole address</strong> from the browser's bar and paste it here.</p>
+          <form method="post" action="/auth/paste" class="setup-form" autocomplete="off">
+            <input type="hidden" name="token" value="{{ token }}">
+            <label>Address from the browser's bar
+              <input name="url" spellcheck="false" required placeholder="http://127.0.0.1:8000/auth/callback?state=…&amp;code=…">
+            </label>
+            <button class="btn">Finish connecting</button>
+          </form>
+        </details>
       {% endif %}
     </li>
 

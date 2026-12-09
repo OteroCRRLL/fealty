@@ -83,13 +83,12 @@ Each phase ends with something the owner can try, plus a "done" checklist. At th
 - **9c. YouTube's time limits** (developer policies III.E.4 and III.D.2): video and channel details refreshed before they are 30 days old (an even share every 6 hours, ~1 unit per 50 videos), deleted if that wasn't possible; what YouTube no longer returns is deleted; Disconnect deletes the subscription list. The user's own history keeps bare video ids.
 - **9d. One-command installer** (`docs/install.ps1`, served by GitHub Pages): installs uv, downloads the code as a ZIP (no Git), `uv sync --frozen`, desktop shortcut, opens Setup. Re-running updates and keeps `.env`, `data\`, `logs\`. No `.exe`: unsigned executables trigger SmartScreen and antivirus warnings, and signing costs money.
 - **9f. Updates** (`updates.py`): daily anonymous check of GitHub's latest release (can be turned off in Settings), sidebar notice, Update button on the Status page that runs the installer in its own window (waits for the app to close, keeps `.env`/`data`/`logs`, restarts it). Only published releases count. Git copies never self-update. How to publish a release: `docs/releasing.md`.
-- **9e. Docker (planned, not started).**
-  - `Dockerfile` (Python 3.14 + uv), `.dockerignore` (never `.env`, `data/`, `.venv/`), `docker-compose.yml` example: port `127.0.0.1:8000`, `./data` and `./logs` as volumes, `env_file: .env`.
-  - Inside the container the app listens on `0.0.0.0` (`FEALTY_SERVER__HOST`); on the PC nothing changes.
-  - GitHub Actions builds the image and checks `/health` on every push (no Docker needed on the owner's PC).
-  - Publishing the image to ghcr.io: ask the owner first.
-  - README "Install with Docker" section.
-  - Known limit (not Docker's): Google's login only returns to `https://` or `http://localhost`; from another device (mini-PC + TV) log in once on the mini-PC itself, or use HTTPS/a tunnel.
+- **9e. Docker (built 2026-12-09, part of the v0.4.0 release).**
+  - `Dockerfile` (Python 3.14 + uv, non-root user, healthcheck), `.dockerignore` (never `.env`, `data/`, `.git/`), `compose.yaml`: port `127.0.0.1:8000`, named volumes `fealty-data` and `fealty-logs` (no file-permission problems on Linux), `.env` inside the data volume (`FEALTY_ENV_FILE`).
+  - Inside the container the app listens on `0.0.0.0`; the login still returns to `127.0.0.1` (regression test).
+  - Fealty on another computer: `server.local_addresses` (trusted home-network addresses) and pasting Google's final address on the Setup page (`/auth/paste`).
+  - The Status page says how to update a Docker copy. Guide: `docs/docker.md`.
+  - Not done: building the image in GitHub Actions, publishing it to ghcr.io (ask the owner first).
 
 ## Phase 10 — Fealty on the phone (approved by the owner 2026-12-05)
 

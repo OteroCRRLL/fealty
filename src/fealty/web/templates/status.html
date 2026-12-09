@@ -27,6 +27,9 @@
         </form>
         <p class="muted">Fealty closes, installs the new version in its own window and opens again. Your data
           and settings are kept.</p>
+      {% elif app_kind == "docker" %}
+        <p class="muted">This copy runs in Docker: download the new release and run <code>docker compose up -d --build</code>
+          in its folder. Your data and settings are kept (they live in Docker volumes).</p>
       {% elif app_kind == "git" %}
         <p class="muted">This copy is a Git clone: update it with <code>git pull</code> and <code>uv sync</code>.</p>
       {% else %}

@@ -39,6 +39,7 @@ EXIT_DELAY_SECONDS = 1.5
 
 KIND_INSTALLER = "installer"  # can update itself
 KIND_GIT = "git"  # a Git clone: "git pull"
+KIND_DOCKER = "docker"  # a container: pull or rebuild the image
 KIND_OTHER = "other"  # not Windows, or files missing: download it again
 
 _VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
@@ -127,7 +128,13 @@ class UpdateChecker:
             return self.status
 
 
+# Set by the Dockerfile.
+DOCKER_ENV = "FEALTY_IN_DOCKER"
+
+
 def install_kind(root: Path) -> str:
+    if os.environ.get(DOCKER_ENV):
+        return KIND_DOCKER
     if (root / ".git").exists():
         return KIND_GIT
     if os.name == "nt" and (root / INSTALLER).is_file():

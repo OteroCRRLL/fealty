@@ -35,7 +35,7 @@ Out of scope for now: Shorts (excluded entirely), live streams (excluded), topic
 | D11 | **Structured logs** (JSON lines) to `logs/` with rotation, plus console output | Lets us diagnose problems from data. Every sync, API call (with quota cost), and feed generation is logged. |
 | D12 | **pytest + ruff** (lint + format) from day one; external HTTP mocked with **respx** | Tests and lint run before every phase sign-off. Every fixed bug gets a regression test. |
 | D13 | **uv** for Python and dependency management | Already installed; fast and reproducible (lockfile). |
-| D14 | **Docker** later, for the mini-PC | Not needed on the PC now. |
+| D14 | **Docker** as a second way to run Fealty (phase 9e, 2026-12-09) | For servers, Linux and macOS; the Windows installer stays the simple path. |
 | D15 | Git + **private** GitHub repo; small commits; never push without asking | Owner's request. |
 
 ## 3. Components
@@ -191,7 +191,7 @@ How Fealty complies:
 
 ## 10. Future (not planned in detail)
 
-More session filters (channel picks, no guests…), channel groups, per-channel tuning UI, Google Takeout history import, Docker on the mini-PC, TV/projector-friendly UI, multiple users.
+More session filters (channel picks, no guests…), channel groups, per-channel tuning UI, Google Takeout history import, TV/projector-friendly UI, multiple users.
 
 
 ## Session filters (phase 6)
@@ -249,6 +249,21 @@ First run opens it (the feed redirects there while Google isn't configured). It 
 - **No restart:** after saving the OAuth client, `reload_google()` reads `.env` again, builds the Google services and starts the scheduler. Every route reads the rebound `google` / `comments` variables. The client can't be changed from the page once set (that would orphan the stored login): edit `.env` and restart.
 - **Checks:** client ID and API key formats; redirect URI shown with a Copy button; connection status; "YouTube Data API enabled" from the last subscriptions sync (`accessNotConfigured` / `SERVICE_DISABLED` → link to enable it); "In production" is declared by the user (Google offers no way to read it), which writes `FEALTY_GOOGLE__TESTING_TOKEN_DAYS=0`; the API key is tested with `i18nRegions.list` (1 unit) and Google's reason (`API_KEY_INVALID`, `SERVICE_DISABLED`, `API_KEY_SERVICE_BLOCKED`) becomes a plain message. A refused key is not saved; one that couldn't be tested (no quota, no network) is.
 - **Protection:** the page writes secrets, so other websites must not be able to drive it from the browser. Requests must come with this computer's own `Host` (`127.0.0.1`/`localhost` + port; stops DNS rebinding), and every form carries a random token made at startup (stops cross-site form posts).
+
+## Docker (`Dockerfile`, `compose.yaml`, guide in `docs/docker.md`)
+
+- The image holds the code and dependencies (`uv sync --frozen --no-dev`), runs as a non-root user and never
+  contains `.env`, data or logs (`.dockerignore`). A release folder includes `shared-client.toml`, so its image has
+  the one-click login.
+- Data, logs and `.env` live in named volumes (`FEALTY_ENV_FILE=/app/data/.env`), so new images keep them.
+- The app listens on `0.0.0.0` inside the container; Docker's port mapping (`127.0.0.1:8000:8000` by default)
+  decides who reaches it. The login's redirect URI uses `127.0.0.1` whenever the host is `0.0.0.0` or `::`.
+- "This computer" is decided from the `Host` header, which any device that can reach Fealty may fake. Safe with the
+  default port mapping (only this computer reaches it). On a server published to the network,
+  `server.local_addresses` lists the trusted home-network addresses and then *only those* count (not `127.0.0.1`);
+  `0.0.0.0`/`::` never count. Google returns the browser to `127.0.0.1` on the user's own device, so the Setup page accepts
+  that final address pasted (`POST /auth/paste`, setup token required) and finishes the same login.
+- `FEALTY_IN_DOCKER` makes the Status page explain updates with `docker compose up -d --build`.
 
 ## Installer and updates
 
