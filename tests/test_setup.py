@@ -338,7 +338,12 @@ SHARED_SECRET = "GOCSPX-shared-public-by-design"
 
 @pytest.fixture
 def shared_run(settings: Settings, http: httpx.Client) -> Iterator[tuple[FastAPI, TestClient]]:
-    """A fresh install with Fealty's shared project in config.toml and no .env."""
+    """A fresh install from a release (shared-client.toml next to config.toml), no .env."""
+    assert settings.config_file is not None
+    (settings.config_file.parent / "shared-client.toml").write_text(
+        f'[google]\nshared_client_id = "{SHARED_ID}"\nshared_client_secret = "{SHARED_SECRET}"\n',
+        encoding="utf-8",
+    )
     settings.google.shared_client_id = SHARED_ID
     settings.google.shared_client_secret = SHARED_SECRET
     settings.quota.daily_budget = 100
@@ -406,3 +411,29 @@ def test_switching_to_your_own_project(
     assert revoke.call_count == 1  # and it is given back to Google
     assert app.state.google.sync._settings.catalog_max_videos == 0
     assert GOOD_CLIENT_ID in client.get("/auth/login").headers["location"]
+
+
+def test_your_api_key_gives_the_shared_project_your_own_quota(
+    shared_run: tuple[FastAPI, TestClient], settings: Settings, router: respx.Router
+) -> None:
+    app, client = shared_run
+    router.get(KEY_CHECK_URL).mock(return_value=httpx.Response(200, json={"items": []}))
+    token = _token(client.get("/setup").text)
+    page = client.post("/setup/api-key", data={"token": token, "api_key": GOOD_API_KEY}).text
+    assert "Saved." in page
+    health = client.get("/health").json()
+    assert health["google_project"] == "shared"  # the login doesn't change
+    assert health["quota_budget"] == 100  # your key's quota: the full budget again
+    assert app.state.google.sync._settings.catalog_max_videos == 0  # whole catalogs
+
+
+def test_sidebar_says_when_the_shared_quota_is_used_up(
+    shared_run: tuple[FastAPI, TestClient],
+) -> None:
+    app, client = shared_run
+    app.state.google.youtube.quota.record("videos.list", 40)  # this PC's share: 40
+    page = client.get("/setup").text
+    assert "This PC used its share of the quota for today." in page
+    assert 'href="/setup#api-key">Use your own API key' in page
+    app.state.google.youtube.quota.pause_until_reset()
+    assert "The shared quota of all Fealty users is used up today." in client.get("/setup").text

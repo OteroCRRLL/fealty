@@ -31,6 +31,9 @@ ENDPOINT_COSTS: dict[str, int] = {
 # Public data read with the API key instead of the login: Google wants a much wider
 # permission (edit and delete) to read comments through the login.
 KEY_ENDPOINTS = frozenset({"commentThreads.list", "comments.list"})
+# Only these need the login (your own subscriptions). With Fealty's shared project and an API key
+# of your own, everything else (public data) goes through your key, on your project's quota.
+LOGIN_ENDPOINTS = frozenset({"subscriptions.list"})
 REASON_NO_API_KEY = "noApiKey"
 
 _QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"}
@@ -56,9 +59,11 @@ class YouTubeClient:
         credentials: Credentials,
         quota: QuotaTracker,
         api_key: str = "",
+        key_for_public_data: bool = False,
     ) -> None:
         self._http = http
         self._api_key = api_key
+        self._key_for_public_data = key_for_public_data
         self._credentials = credentials
         self._quota = quota
         self.units_spent = 0  # Since this client was created; used to cost sync runs.
@@ -107,7 +112,10 @@ class YouTubeClient:
         self, endpoint: str, path: str, params: dict[str, Any], cost: int, *, force_refresh: bool
     ) -> httpx.Response:
         self._quota.check(cost)
-        if endpoint in KEY_ENDPOINTS:
+        use_key = endpoint in KEY_ENDPOINTS or (
+            self._key_for_public_data and self._api_key and endpoint not in LOGIN_ENDPOINTS
+        )
+        if use_key:
             # In a header, not the URL, so the key never shows up in logs.
             headers = {"X-Goog-Api-Key": self._api_key}
         else:

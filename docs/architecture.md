@@ -149,6 +149,15 @@ Measured in Phase 2 (`docs/spikes.md`, spike 2): first full download of 36 chann
 - **Per-channel cap** (`sync.catalog_max_videos`, 0 = all): keep only the newest N videos; fewer stored videos
   make the download and the 30-day refresh cheaper. Off for your own project; meant for the shared one.
 
+**Fealty's shared Google project (phase 11.2–11.3).** Without a client of your own in `.env`, Fealty uses the
+shared "desktop app" client from `shared-client.toml` (git-ignored; added to each release by
+`scripts/build_release.py`). Each PC then gets a share of the project's quota (`quota.shared_daily_budget`, 1,000)
+and keeps the newest 300 videos per channel (`sync.shared_catalog_max_videos`). That share can be changed for every
+copy from `docs/limits.json` on GitHub Pages (`shared_limits.py`, read once a day; never above the copy's own
+`daily_budget`; ignored if malformed or below 50). With an API key of your own, every call except
+`subscriptions.list` goes through the key, on your key's project: full budget and whole catalogs. When the quota
+is used up the sidebar says so, until when, and offers the API key.
+
 ## 9. Security & privacy
 
 - Secrets (OAuth client id/secret, token-encryption key) only in `.env`, which is git-ignored. A `.env.example` holds placeholders.

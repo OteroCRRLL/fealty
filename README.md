@@ -64,9 +64,10 @@ You need Windows and a Google account. Setup takes about 2 minutes.
 
    This uses **Fealty's shared Google project**: your login and data still stay on your PC (there
    is no Fealty server), only YouTube's daily quota is shared, so each PC gets a part of it and
-   keeps up to 300 videos per channel. Want your own quota, whole catalogs and no dependence on
-   Fealty's project? Use your own free Google Cloud project instead ("Advanced" on the Setup
-   page, about 15 minutes: [docs/setup-google.md](docs/setup-google.md)).
+   keeps up to 300 videos per channel. Want your own quota and whole catalogs? Add an **API key**
+   of your own on the Setup page (about 5 minutes: it also shows comments). Or skip the shared
+   project entirely with your own Google Cloud project ("Advanced" on the Setup page, about 15
+   minutes: [docs/setup-google.md](docs/setup-google.md)).
 
 ### Desktop shortcut (Windows)
 

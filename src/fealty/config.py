@@ -116,6 +116,10 @@ class QuotaSettings(BaseModel):
     # With Fealty's shared project, each PC uses at most this many units a day: the project's
     # 10,000 are for everyone. A new user's first download then takes a few days if needed.
     shared_daily_budget: int = Field(default=1_000, gt=0, le=10_000)
+    # The owner can change that share for every copy from Fealty's website (shared_limits.py).
+    shared_limits_check: bool = True
+    shared_limits_url: str = "https://oterocrrll.github.io/fealty/limits.json"
+    shared_limits_interval_hours: float = Field(default=24.0, gt=0)
 
 
 class SyncSettings(BaseModel):

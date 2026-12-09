@@ -189,11 +189,21 @@
 {%- endmacro %}
 {% macro step_key(n) -%}
         <li class="step" id="api-key">
+      {% if shared %}
+      <h2>{{ mark("ok" if has_api_key else "info") }} {{ n }}. Your own API key (optional)</h2>
+      <p>An <strong>API key</strong> from a Google Cloud project of your own
+         (<a href="{{ guide_url }}#7-api-key-for-comments-optional" target="_blank" rel="noopener">guide step 7</a>;
+         about 5 minutes, free) shows the <strong>comments</strong> of videos, and Fealty then downloads
+         videos with <strong>your own daily quota</strong> instead of a share of the one all Fealty users share:
+         whole catalogs, and no waiting when the shared quota runs out. Your login stays as it is.
+         Saving it tests it with one cheap call (1 unit of quota).</p>
+      {% else %}
       <h2>{{ mark("ok" if has_api_key else "info") }} {{ n }}. Comments (optional)</h2>
       <p>Reading comments needs an <strong>API key</strong> from a Google Cloud project of your own
          (<a href="{{ guide_url }}#7-api-key-for-comments-optional" target="_blank" rel="noopener">guide step 7</a>;
          about 5 minutes, free).
          Saving it tests it with one cheap call (1 unit of quota).</p>
+      {% endif %}
       {% if has_api_key and not key_check %}<p class="ok">An API key is saved.</p>{% endif %}
       {% if key_check %}
         <p class="{{ 'ok' if key_check.ok else ('warn-text' if key_check.unknown else 'bad') }}" role="status">

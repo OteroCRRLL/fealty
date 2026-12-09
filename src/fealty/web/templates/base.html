@@ -95,6 +95,19 @@
             <span>Quota</span><span>{{ sb.quota_used }} / {{ sb.quota_budget }}</span>
           </div>
           <div class="bar"><span style="width: {{ [100 * sb.quota_used / (sb.quota_budget or 1), 100] | min | round(1) }}%"></span></div>
+          {% if sb.quota_paused_until or sb.quota_full %}
+            <div class="quota-note small" role="status">
+              {% if sb.quota_paused_until %}
+                {% if sb.on_shared_quota %}The shared quota of all Fealty users is used up today.{% else %}Your Google project's quota is used up today.{% endif %}
+                Back after {{ sb.quota_paused_until | localtime }}.
+              {% else %}
+                {% if sb.on_shared_quota %}This PC used its share of the quota for today.{% else %}Today's quota budget is used.{% endif %}
+                Back after {{ sb.quota_resets_at | localtime }}.
+              {% endif %}
+              Your feed keeps working; new videos arrive then.
+              {% if sb.on_shared_quota %}<a href="/setup#api-key">Use your own API key</a> to have your own quota.{% endif %}
+            </div>
+          {% endif %}
           <div class="muted small">
             {% if sb.last_sync %}Synced {{ sb.last_sync | ago }}{% else %}Not synced yet{% endif %}
             {% if sb.renew_days is not none and sb.renew_days >= 2 %} · login {{ sb.renew_days | round | int }}d left{% endif %}

@@ -92,6 +92,7 @@ from fealty.setup import (
     new_token_key,
     update_env_file,
 )
+from fealty.shared_limits import SharedLimits
 from fealty.sync import (
     KIND_CATALOG,
     KIND_GUESTS,
@@ -193,6 +194,20 @@ class GoogleServices:
     sync: SyncService
 
 
+def _on_shared_quota(settings: Settings) -> bool:
+    """Public data counted on Fealty's shared project (no API key of your own to use instead)."""
+    return settings.google.uses_shared_project and not settings.google.api_key.get_secret_value()
+
+
+def _daily_budget(settings: Settings, shared_share: int | None = None) -> int:
+    """This PC's daily budget. On the shared project, a share of its 10,000 units: from Fealty's
+    website if it was read (``shared_share``), else from config.toml; never above your own."""
+    budget = settings.quota.daily_budget
+    if _on_shared_quota(settings):
+        budget = min(budget, shared_share or settings.quota.shared_daily_budget)
+    return budget
+
+
 def _build_google(
     settings: Settings,
     sessions: sessionmaker[Session],
@@ -200,20 +215,18 @@ def _build_google(
     quota: QuotaTracker,
     clock: Clock,
     guests: GuestService,
+    shared_share: int | None = None,
 ) -> tuple[GoogleServices | None, str | None]:
     """Returns (services, problem). ``problem`` explains why Google is unavailable."""
     # Fealty's shared project: each PC gets a smaller share of the project's daily quota and
-    # keeps fewer videos per channel, so the project's 10,000 units go round.
-    shared = settings.google.uses_shared_project
-    budget = settings.quota.daily_budget
+    # keeps fewer videos per channel, so the project's 10,000 units go round. With an API key
+    # of your own, public data uses your key's project instead: full budget, whole catalogs.
+    quota.set_budget(_daily_budget(settings, shared_share))
     sync_settings = settings.sync
-    if shared:
-        budget = min(budget, settings.quota.shared_daily_budget)
-        if not sync_settings.catalog_max_videos:
-            sync_settings = sync_settings.model_copy(
-                update={"catalog_max_videos": sync_settings.shared_catalog_max_videos}
-            )
-    quota.set_budget(budget)
+    if _on_shared_quota(settings) and not sync_settings.catalog_max_videos:
+        sync_settings = sync_settings.model_copy(
+            update={"catalog_max_videos": sync_settings.shared_catalog_max_videos}
+        )
     if not settings.google.is_configured:
         return None, "missing"
     try:
@@ -223,7 +236,13 @@ def _build_google(
         return None, "bad_key"
     oauth = GoogleOAuth(settings.google, settings.oauth_redirect_uri, http)
     credentials = Credentials(oauth, store)
-    youtube = YouTubeClient(http, credentials, quota, settings.google.api_key.get_secret_value())
+    youtube = YouTubeClient(
+        http,
+        credentials,
+        quota,
+        settings.google.api_key.get_secret_value(),
+        key_for_public_data=settings.google.uses_shared_project,
+    )
     sync = SyncService(
         sessions, youtube, RssClient(http), sync_settings, clock, guests, settings.retention
     )
@@ -275,6 +294,12 @@ def create_app(
     quota = QuotaTracker(sessions, settings.quota, clock)
     guests = GuestService(sessions, settings.guests, clock)
     ensure_token_key(settings)
+    shared_limits = SharedLimits(
+        http_client,
+        settings.quota.shared_limits_url,
+        settings.quota.shared_limits_interval_hours,
+        clock,
+    )
     google, google_problem = _build_google(settings, sessions, http_client, quota, clock, guests)
 
     templates = Jinja2Templates(directory=TEMPLATES_DIR)
@@ -320,10 +345,16 @@ def create_app(
             renew_days = max(left.total_seconds() / 86400, 0)
         runs = [google.sync.last_run(k) for k in (KIND_RSS, KIND_SUBSCRIPTIONS)] if google else []
         finished = [r.finished_at for r in runs if r and r.finished_at]
+        used = quota.used_today()
         return {
             "channels": channels,
-            "quota_used": quota.used_today(),
+            "quota_used": used,
             "quota_budget": quota.budget,
+            # Google said the project's quota is used up, or this PC used its budget for today.
+            "quota_paused_until": quota.paused_until,
+            "quota_full": used >= quota.budget,
+            "quota_resets_at": quota.next_reset(),
+            "on_shared_quota": _on_shared_quota(settings),
             "last_sync": max(finished) if finished else None,
             "google_problem": google_problem,
             "needs_reconnect": bool(conn and conn.needs_reconnect),
@@ -367,6 +398,13 @@ def create_app(
                     await asyncio.to_thread(updater.check)
             except Exception:
                 log.exception("update check loop failed")
+            try:
+                check_limits = settings.quota.shared_limits_check and _on_shared_quota(settings)
+                if check_limits and shared_limits.due():
+                    share = await asyncio.to_thread(shared_limits.check)
+                    quota.set_budget(_daily_budget(settings, share))
+            except Exception:
+                log.exception("shared limits check failed")
             await asyncio.sleep(UPDATE_LOOP_SECONDS)
 
     def ensure_scheduler() -> None:
@@ -1086,7 +1124,7 @@ def create_app(
         fresh = load_settings(settings.config_file, env_file=settings.env_path)
         settings.google = fresh.google
         google, google_problem = _build_google(
-            settings, sessions, http_client, quota, clock, guests
+            settings, sessions, http_client, quota, clock, guests, shared_limits.daily_share
         )
         comments = (
             CommentService(google.youtube, sessions, settings.comments, clock) if google else None
@@ -1156,7 +1194,9 @@ def create_app(
             return render_setup(request, status_code=400, key_check=result)
         update_env_file(settings.env_path, {ENV_API_KEY: api_key})
         settings.google.api_key = SecretStr(api_key)
-        if google is not None:
+        if settings.google.uses_shared_project:
+            reload_google()  # your key's quota from now on: a bigger budget, whole catalogs
+        elif google is not None:
             google.youtube.set_api_key(api_key)
         return render_setup(request, key_check=result)
 

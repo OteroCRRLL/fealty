@@ -133,3 +133,27 @@ def test_budget_blocks_call_before_any_request(
         yt.get("subscriptions.list", {})
     assert api_route.call_count == 0
     assert token_route.call_count == 0
+
+
+def test_your_api_key_carries_public_data_on_the_shared_project(
+    google_settings: Settings,
+    sessions: sessionmaker[Session],
+    http: httpx.Client,
+    router: respx.Router,
+    clock: FakeClock,
+) -> None:
+    fakes.mock_token(router, fakes.token_ok("access-1"))
+    subs = router.get(fakes.SUBSCRIPTIONS_URL).mock(return_value=fakes.subscriptions_page([]))
+    videos = fakes.mock_videos(router, [])
+    _, quota = _client(google_settings, sessions, http, clock)
+    store = TokenStore(sessions, Fernet.generate_key().decode(), clock)
+    store.save("refresh-1", "s")
+    oauth = GoogleOAuth(google_settings.google, google_settings.oauth_redirect_uri, http)
+    yt = YouTubeClient(http, Credentials(oauth, store), quota, "MYKEY", key_for_public_data=True)
+    yt.get("subscriptions.list", {"mine": "true"})
+    yt.get("videos.list", {"id": "a"})
+    # Your subscriptions need the login; public data goes on your key (your quota).
+    assert subs.calls.last.request.headers["authorization"] == "Bearer access-1"
+    assert "x-goog-api-key" not in subs.calls.last.request.headers
+    assert videos.calls.last.request.headers["x-goog-api-key"] == "MYKEY"
+    assert "authorization" not in videos.calls.last.request.headers

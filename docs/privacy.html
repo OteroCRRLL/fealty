@@ -49,7 +49,9 @@
         watch;</li>
       <li>the owner of the project can only see what Google Cloud shows any project owner: totals such as the number
         of API calls per day and how many accounts have given the app access;</li>
-      <li>the daily quota is shared with other Fealty users, so each copy uses a limited share of it;</li>
+      <li>the daily quota is shared with other Fealty users, so each copy uses a limited share of it. If you add an
+        API key of your own (Setup page), public video data is read with your key and counted on your own project
+        instead; only your subscription list still goes through the shared project;</li>
       <li>the project's identifier and its "client secret" are included in every Fealty download, so anyone can read
         them. Google treats
         the secret of a desktop app as not confidential; your login is protected by your own approval on Google's
@@ -107,6 +109,11 @@
       Once a day Fealty asks GitHub's public API whether a newer version of Fealty has been published. The request
       contains no personal data (no account, no subscriptions); like any website, GitHub sees your IP address. You
       can turn this off on Fealty's Settings page (Updates → Check for updates).
+    </p>
+    <p>
+      With Fealty's shared Google project, Fealty also reads once a day a small file on Fealty's website
+      (<code>limits.json</code>, on GitHub Pages) that says how much of the shared daily quota each copy may use, so
+      it can be lowered for everyone if it gets tight. That request contains no personal data either.
     </p>
 
     <h2>Using Fealty from your phone</h2>

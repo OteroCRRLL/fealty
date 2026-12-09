@@ -150,6 +150,8 @@ header.top .spacer { flex: 1; }
 }
 .side-status { flex: none; margin-top: auto; border-top: 1px solid var(--border); padding: .8rem .4rem 0; font-size: .75rem; }
 .side-status .quota { display: flex; justify-content: space-between; color: var(--muted); }
+.side-status .quota-note { margin: .45rem 0; padding: .45rem .55rem; border: 1px solid var(--warn); border-radius: var(--radius-sm); color: var(--warn); line-height: 1.45; }
+.side-status .quota-note a { color: inherit; text-decoration: underline; }
 .side-status .bar { height: 3px; margin: .35rem 0 .45rem; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
 .side-status .bar span { display: block; height: 100%; background: var(--violet); }
 .side-status .small { font-size: .72rem; }

@@ -20,6 +20,9 @@ daily_budget = 8_000                     # Of Google's free 10,000 units/day.
 reset_timezone = "America/Los_Angeles"   # Google resets the quota at midnight Pacific Time.
 reserve_share = 0.2                      # Catalogs and guests stop with 20% of the budget left.
 shared_daily_budget = 1_000              # With the shared project: at most this per PC and day.
+shared_limits_check = true               # ...which Fealty's website can change (read once a day).
+shared_limits_url = "https://oterocrrll.github.io/fealty/limits.json"
+shared_limits_interval_hours = 24
 resume_jitter_minutes = 60               # After Google says "quota used up": wait for the reset + 0-60 min.
 
 [sync]
