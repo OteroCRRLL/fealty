@@ -239,9 +239,10 @@ def _connect_with_videos(client: TestClient, router: respx.Router) -> None:
     _login(client, router)
 
 
-def test_feed_page_needs_connection(client: TestClient) -> None:
-    page = client.get("/").text
-    assert "not connected to Google yet" in page
+def test_feed_page_sends_you_to_connect_first(client: TestClient) -> None:
+    resp = client.get("/")
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/setup"
 
 
 def test_feed_is_stable_and_refresh_never_repeats(client: TestClient, router: respx.Router) -> None:
@@ -442,7 +443,7 @@ def test_icons_are_served_and_linked(client: TestClient) -> None:
     assert ico.content[:4] == b"\x00\x00\x01\x00"  # ICO header
     png = client.get("/static/favicon.png")
     assert png.content[:8] == b"\x89PNG\r\n\x1a\n"
-    for page in ("/", "/library", "/settings", "/status"):
+    for page in ("/setup", "/library", "/settings", "/status"):
         assert 'rel="icon" href="/static/favicon.png"' in client.get(page).text, page
 
 

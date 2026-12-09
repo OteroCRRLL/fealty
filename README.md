@@ -33,7 +33,7 @@ the other way round:
 
 ## Getting started
 
-You need Windows and a Google account. Setup takes about 15 minutes, once.
+You need Windows and a Google account. Setup takes about 2 minutes.
 
 1. **Install:** open PowerShell, paste this line and press Enter:
 
@@ -57,12 +57,16 @@ You need Windows and a Google account. Setup takes about 15 minutes, once.
 
    Open http://127.0.0.1:8000. The first time, Fealty opens its **Setup page**.
 
-3. **Connect your Google account:** Fealty reads your subscriptions through your own free Google
-   Cloud project (no billing account). Follow [docs/setup-google.md](docs/setup-google.md) to
-   create it, then paste the two values it gives you into the Setup page. The Setup page saves
-   them, checks every step and tells you what to fix. No files to edit.
+3. **Connect your Google account:** press **Connect with Google** on the Setup page and allow
+   "View your YouTube account" (read only). Google warns that the app isn't verified yet: choose
+   **Advanced → Go to Fealty**. Your newest videos show up within a minute; older ones keep
+   arriving in the background.
 
-   The first sync of all your channels' videos takes a few minutes.
+   This uses **Fealty's shared Google project**: your login and data still stay on your PC (there
+   is no Fealty server), only YouTube's daily quota is shared, so each PC gets a part of it and
+   keeps up to 300 videos per channel. Want your own quota, whole catalogs and no dependence on
+   Fealty's project? Use your own free Google Cloud project instead ("Advanced" on the Setup
+   page, about 15 minutes: [docs/setup-google.md](docs/setup-google.md)).
 
 ### Desktop shortcut (Windows)
 
@@ -94,11 +98,11 @@ Everything else is configured in `config.toml`.
 
 ## Good to know
 
-- **Login every 7 days:** if your Google project stays in "Testing" mode (Google may ask for a home
-  page and privacy policy before publishing it), Google asks you to log in again about once a
-  week. The sidebar tells you when.
-- **Quota:** YouTube gives each project 10,000 free API units a day. Fealty stays under a
-  configurable budget (8,000 by default) and shows what it has used.
+- **Login every 7 days** (only with your own Google project): if your project stays in "Testing" mode,
+  Google asks you to log in again about once a week. The sidebar tells you when.
+- **Quota:** YouTube gives each Google project 10,000 free API units a day. With the shared project
+  each PC uses up to 1,000 a day; with your own, up to 8,000 (configurable). Fealty shows what it has
+  used, and if the quota runs out it waits for the next day: the feed keeps working meanwhile.
 - **Comments** need an extra, optional API key: see step 7 of the setup guide.
 - **30-day limit:** YouTube's rules let apps keep video details for 30 days at most, so Fealty
   quietly re-reads them in small batches (about 50 units a day). If Fealty can't reach YouTube for

@@ -82,7 +82,7 @@ class GoogleOAuth:
             self._drop_expired()
             self._pending[state] = PendingLogin(verifier=verifier, created=time.monotonic())
         params = {
-            "client_id": self._settings.client_id,
+            "client_id": self._settings.oauth_client[0],
             "redirect_uri": self._redirect_uri,
             "response_type": "code",
             "scope": " ".join(SCOPES),
@@ -124,8 +124,8 @@ class GoogleOAuth:
     def _token_request(self, data: dict[str, str]) -> TokenResponse:
         payload = {
             **data,
-            "client_id": self._settings.client_id,
-            "client_secret": self._settings.client_secret.get_secret_value(),
+            "client_id": self._settings.oauth_client[0],
+            "client_secret": self._settings.oauth_client[1],
         }
         grant = data["grant_type"]
         resp = self._http.post(TOKEN_URL, data=payload)

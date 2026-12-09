@@ -9,7 +9,9 @@ port = 8000
 path = "data/fealty.db"
 
 [google]
-# client_id, client_secret and token_key live in .env (see .env.example).
+# Your own project's client_id and client_secret (optional) and token_key live in .env.
+# Fealty's shared Google project (used when .env has no client of your own) comes from
+# shared-client.toml, which each published release includes (see docs/releasing.md).
 redirect_path = "/auth/callback"   # Must match the redirect URI registered in Google Cloud.
 testing_token_days = 7  # OAuth app in Testing mode: Google asks to log in again every 7 days (0 = published).
 
@@ -17,6 +19,7 @@ testing_token_days = 7  # OAuth app in Testing mode: Google asks to log in again
 daily_budget = 8_000                     # Of Google's free 10,000 units/day.
 reset_timezone = "America/Los_Angeles"   # Google resets the quota at midnight Pacific Time.
 reserve_share = 0.2                      # Catalogs and guests stop with 20% of the budget left.
+shared_daily_budget = 1_000              # With the shared project: at most this per PC and day.
 resume_jitter_minutes = 60               # After Google says "quota used up": wait for the reset + 0-60 min.
 
 [sync]
@@ -24,6 +27,7 @@ subscriptions_interval_hours = 6
 rss_interval_minutes = 60   # How often to look for new uploads (free RSS, no quota).
 catalog_first_pass_videos = 50   # Newest videos per channel downloaded before full catalogs.
 catalog_max_videos = 0       # Keep at most this many newest videos per channel (0 = all).
+shared_catalog_max_videos = 300   # The same with the shared project (fewer units for everyone).
 rss_workers = 8              # RSS feeds read at once on the first download.
 scheduler_tick_seconds = 60
 http_timeout_seconds = 20

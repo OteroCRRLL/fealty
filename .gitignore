@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# Fealty's shared Google client: added to releases by scripts/build_release.py, never committed
+shared-client.toml
 
 # Python
 __pycache__/

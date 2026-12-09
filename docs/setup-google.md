@@ -1,4 +1,9 @@
-# Google Cloud setup (one time, ~15 minutes, free)
+# Your own Google Cloud project (optional, ~15 minutes, free)
+
+> **You don't need this to use Fealty.** By default Fealty connects through its shared Google project:
+> just press **Connect with Google** on the Setup page. Your own project gives you your own daily quota
+> (10,000 units instead of a share), whole channel catalogs, and no dependence on Fealty's project. On
+> the Setup page, open **Advanced: use your own Google project**.
 
 Fealty reads your YouTube subscriptions through **your own** Google Cloud project: a free account
 area where Google lets you create an "OAuth client" (the thing that lets an app ask for your

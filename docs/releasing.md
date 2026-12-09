@@ -11,12 +11,19 @@ New installs also take the latest release (or `main` while none exists).
    ```
    git tag v0.2.0
    git push origin v0.2.0
-   git archive --format=zip --prefix=fealty-0.2.0/ -o fealty.zip v0.2.0
+   uv run python scripts/build_release.py 0.2.0
    gh release create v0.2.0 fealty.zip --title "Fealty 0.2.0" --notes "What changed, in a few lines."
    ```
 
-   `fealty.zip` (the code of the tag) is what the installer downloads: attaching it is what makes
-   GitHub count installs. Delete the local `fealty.zip` afterwards.
+   `fealty.zip` (the code of the tag **plus `shared-client.toml`**) is what the installer downloads:
+   attaching it is what makes GitHub count installs. Delete the local `fealty.zip` afterwards.
+
+   `shared-client.toml` holds Fealty's shared Google client (the one-click "Connect with Google").
+   It is git-ignored and must never be committed: GitHub's push protection refuses it and would
+   report it to Google, which might disable it for every user. Keep it next to `config.toml` on the
+   PC that builds releases (a copy in your password manager is a good idea); the script refuses to
+   build without it. If it's lost: Google Cloud (Fealty's Gmail) → Clients → Fealty desktop → add a
+   new secret.
 
 ## How many downloads
 

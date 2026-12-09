@@ -43,6 +43,10 @@ class QuotaTracker:
     def budget(self) -> int:
         return self._budget
 
+    def set_budget(self, budget: int) -> None:
+        """Change the daily budget (e.g. the smaller one of Fealty's shared project)."""
+        self._budget = budget
+
     def quota_day(self) -> date:
         """The current quota day, in Google's reset timezone."""
         return self._clock().replace(tzinfo=UTC).astimezone(self._tz).date()

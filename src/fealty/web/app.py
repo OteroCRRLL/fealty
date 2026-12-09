@@ -202,6 +202,18 @@ def _build_google(
     guests: GuestService,
 ) -> tuple[GoogleServices | None, str | None]:
     """Returns (services, problem). ``problem`` explains why Google is unavailable."""
+    # Fealty's shared project: each PC gets a smaller share of the project's daily quota and
+    # keeps fewer videos per channel, so the project's 10,000 units go round.
+    shared = settings.google.uses_shared_project
+    budget = settings.quota.daily_budget
+    sync_settings = settings.sync
+    if shared:
+        budget = min(budget, settings.quota.shared_daily_budget)
+        if not sync_settings.catalog_max_videos:
+            sync_settings = sync_settings.model_copy(
+                update={"catalog_max_videos": sync_settings.shared_catalog_max_videos}
+            )
+    quota.set_budget(budget)
     if not settings.google.is_configured:
         return None, "missing"
     try:
@@ -213,9 +225,21 @@ def _build_google(
     credentials = Credentials(oauth, store)
     youtube = YouTubeClient(http, credentials, quota, settings.google.api_key.get_secret_value())
     sync = SyncService(
-        sessions, youtube, RssClient(http), settings.sync, clock, guests, settings.retention
+        sessions, youtube, RssClient(http), sync_settings, clock, guests, settings.retention
     )
     return GoogleServices(oauth, store, credentials, youtube, sync), None
+
+
+def ensure_token_key(settings: Settings) -> None:
+    """With the shared project nothing is set up by hand: make the key that encrypts the Google
+    login the first time (a login saved with another key just can't be read any more)."""
+    key = settings.google.token_key.get_secret_value()
+    if not settings.google.uses_shared_project or is_valid_token_key(key):
+        return
+    key = new_token_key()
+    update_env_file(settings.env_path, {ENV_TOKEN_KEY: key})
+    settings.google.token_key = SecretStr(key)
+    log.info("token key created for the shared google project")
 
 
 def _localtime(value: datetime | None) -> str:
@@ -250,6 +274,7 @@ def create_app(
     http_client = http or httpx.Client(timeout=settings.sync.http_timeout_seconds)
     quota = QuotaTracker(sessions, settings.quota, clock)
     guests = GuestService(sessions, settings.guests, clock)
+    ensure_token_key(settings)
     google, google_problem = _build_google(settings, sessions, http_client, quota, clock, guests)
 
     templates = Jinja2Templates(directory=TEMPLATES_DIR)
@@ -289,7 +314,7 @@ def create_app(
         )
         conn = google.store.status() if google else None
         renew_days = None
-        token_days = settings.google.testing_token_days
+        token_days = settings.google.login_expiry_days
         if conn and conn.connected and conn.connected_since and token_days:
             left = conn.connected_since + timedelta(days=token_days) - now
             renew_days = max(left.total_seconds() / 86400, 0)
@@ -460,6 +485,7 @@ def create_app(
             "db_revision": db.current_revision(engine),
             "log_file": str(settings.logging.file_path),
             "google": google_problem or "configured",
+            "google_project": "own" if settings.google.uses_own_project else "shared",
             "google_connected": bool(conn and conn.connected),
             "quota_used_today": quota.used_today(),
             "quota_budget": quota.budget,
@@ -523,8 +549,10 @@ def create_app(
 
     @app.get("/", response_class=HTMLResponse, response_model=None)
     def feed_page(request: Request) -> Response:
-        if google is None:
-            # First run (or a broken .env): the Setup page explains what is missing.
+        conn = google.store.status() if google else None
+        if conn is None or not (conn.connected or conn.needs_reconnect):
+            # First run (or a broken .env): the Setup page explains what is missing, or has
+            # the "Connect with Google" button.
             return RedirectResponse("/setup", status_code=303)
         shelf = settings.player.shelf_size
         context = {
@@ -1026,7 +1054,9 @@ def create_app(
             "connection": conn,
             "subs_run": subs_run,
             "api_disabled": api_disabled,
-            "published": g.testing_token_days == 0,
+            "published": g.login_expiry_days == 0,
+            "shared": g.uses_shared_project,
+            "own_project": g.uses_own_project,
             "has_api_key": bool(g.api_key.get_secret_value()),
             "guide_url": settings.about.setup_guide_url,
             "api_library_url": API_LIBRARY_URL,
@@ -1084,7 +1114,7 @@ def create_app(
     ) -> Response:
         if not setup_allowed(request, token):
             return forbidden
-        if google is not None:
+        if settings.google.uses_own_project:
             return RedirectResponse("/setup?notice=already_configured", status_code=303)
         client_id = client_id.strip()
         # Left empty: keep the secret already in .env, if any (it is never shown back).
@@ -1098,6 +1128,12 @@ def create_app(
             # A login saved with another key can't be read any more.
             with sessions.begin() as s:
                 s.execute(delete(OAuthToken))
+        if google is not None:
+            # Leaving the shared project: its login doesn't work with your own client.
+            refresh_token = google.store.load()
+            if refresh_token:
+                google.oauth.revoke(refresh_token)
+            google.store.delete()
         update_env_file(settings.env_path, values)
         reload_google()
         log.info("google set up from the setup page", extra={"ok": google is not None})

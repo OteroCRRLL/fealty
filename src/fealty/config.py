@@ -19,6 +19,9 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 CONFIG_PATH_ENV = "FEALTY_CONFIG"
 DEFAULT_CONFIG_FILE = "config.toml"
 DEFAULT_ENV_FILE = ".env"
+# Fealty's shared Google client, next to config.toml; added to releases, never committed.
+SHARED_CLIENT_FILE = "shared-client.toml"
+SHARED_CLIENT_KEYS = ("shared_client_id", "shared_client_secret")
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
@@ -45,10 +48,22 @@ class LoggingSettings(BaseModel):
 
 
 class GoogleSettings(BaseModel):
-    """OAuth client for the YouTube Data API. Secrets come from .env, never config.toml."""
+    """OAuth client for the YouTube Data API. Secrets come from .env, never config.toml.
+
+    Two ways to connect: Fealty's shared Google project (the default, nothing to set up) or your
+    own project (``client_id`` + ``client_secret`` in .env), which always takes precedence."""
 
     client_id: str = ""
     client_secret: SecretStr = SecretStr("")
+    # Fealty's shared project: a "desktop app" OAuth client, read from shared-client.toml next
+    # to config.toml. That file is never committed (it is git-ignored, like .env): the release
+    # script adds it to each published download. Its secret is public by design: Google treats
+    # a desktop app's secret as not confidential (the app runs on the user's PC); the login
+    # stays safe through the user's consent on Google's page, the 127.0.0.1 redirect and PKCE.
+    # Empty (e.g. running from a Git copy) = no shared project: use your own.
+    shared_client_id: str = ""
+    shared_client_secret: str = ""
+
     # Fernet key used to encrypt the stored refresh token.
     token_key: SecretStr = SecretStr("")
     # Optional API key, only for public data the login's read-only permission can't read:
@@ -60,12 +75,31 @@ class GoogleSettings(BaseModel):
     testing_token_days: int = Field(default=7, ge=0)
 
     @property
-    def is_configured(self) -> bool:
-        return bool(
-            self.client_id
-            and self.client_secret.get_secret_value()
-            and self.token_key.get_secret_value()
+    def uses_own_project(self) -> bool:
+        return bool(self.client_id and self.client_secret.get_secret_value())
+
+    @property
+    def uses_shared_project(self) -> bool:
+        return not self.uses_own_project and bool(
+            self.shared_client_id and self.shared_client_secret
         )
+
+    @property
+    def oauth_client(self) -> tuple[str, str]:
+        """(client id, client secret) of the project in use."""
+        if self.uses_own_project:
+            return self.client_id, self.client_secret.get_secret_value()
+        return self.shared_client_id, self.shared_client_secret
+
+    @property
+    def login_expiry_days(self) -> int:
+        """Days until Google ends the login (0 = never). The shared project is published."""
+        return 0 if self.uses_shared_project else self.testing_token_days
+
+    @property
+    def is_configured(self) -> bool:
+        has_client = self.uses_own_project or self.uses_shared_project
+        return has_client and bool(self.token_key.get_secret_value())
 
 
 class QuotaSettings(BaseModel):
@@ -79,6 +113,9 @@ class QuotaSettings(BaseModel):
     # When Google says the project's quota is used up, wait until it resets plus a random delay
     # of up to this many minutes, so the PCs sharing a project don't all retry at once.
     resume_jitter_minutes: int = Field(default=60, ge=0)
+    # With Fealty's shared project, each PC uses at most this many units a day: the project's
+    # 10,000 are for everyone. A new user's first download then takes a few days if needed.
+    shared_daily_budget: int = Field(default=1_000, gt=0, le=10_000)
 
 
 class SyncSettings(BaseModel):
@@ -89,6 +126,8 @@ class SyncSettings(BaseModel):
     # Keep at most this many newest videos per channel (0 = the whole catalog). Fewer stored
     # videos means a cheaper download and a cheaper 30-day refresh.
     catalog_max_videos: int = Field(default=0, ge=0)
+    # The same, with Fealty's shared project (used when catalog_max_videos is 0).
+    shared_catalog_max_videos: int = Field(default=300, ge=0)
     # RSS feeds read at the same time on the first download.
     rss_workers: int = Field(default=8, ge=1, le=32)
     scheduler_tick_seconds: float = Field(default=60.0, gt=0)
@@ -282,6 +321,11 @@ def load_settings(config_path: Path | None = None, env_file: Path | None = None)
     if config_path.is_file():
         values = _read_toml(config_path)
         values["config_file"] = config_path.resolve()
+    shared_file = config_path.parent / SHARED_CLIENT_FILE
+    if shared_file.is_file():
+        shared = _read_toml(shared_file).get("google", {})
+        google = values.setdefault("google", {})
+        google.update({key: shared[key] for key in SHARED_CLIENT_KEYS if key in shared})
     values["env_path"] = (env_file or Path(DEFAULT_ENV_FILE)).resolve()
     if env_file is not None:
         return Settings(_env_file=env_file, **values)  # type: ignore[call-arg]

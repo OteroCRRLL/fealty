@@ -5,28 +5,16 @@
   {#- state: "ok", "bad", "todo" or "info" -#}
   <span class="mark {{ state }}" aria-hidden="true">{{ {"ok": "✓", "bad": "✗", "todo": "○", "info": "i"}[state] }}</span>
 {%- endmacro %}
-{% block body %}
-<main class="page narrow setup">
-  <h1 class="page-title">Set up Fealty</h1>
-  <p class="muted">
-    Fealty reads your subscriptions through your own (free) Google Cloud project.
-    Follow the steps in order: this page tells you what to click, saves the values and checks each step.
-  </p>
-
-  {% if notice %}<div class="notice {{ notice[0] }}">{{ notice[1] }}</div>{% endif %}
-  {% if problem %}<div class="notice bad" role="alert">{{ problem }}</div>{% endif %}
-
-  <ol class="steps">
-    {# 1. Google Cloud project #}
-    <li class="step" id="google-cloud">
-      <h2>{{ mark("ok" if configured else "info") }} 1. Your Google Cloud project</h2>
+{% macro step_cloud(n) -%}
+        <li class="step" id="google-cloud">
+      <h2>{{ mark("ok" if own_project else "info") }} {{ n }}. Your Google Cloud project</h2>
       <p>A free space in Google where you give Fealty permission to read your subscriptions.
          About 15 minutes, once. Each link below opens the right page in Google Cloud (in a new tab);
          menu names can differ slightly, and they appear in your account's language.</p>
       <p class="warn-text"><strong>It's free: Google never needs a card for this.</strong> If it asks for a
          payment, a billing account or a "free trial", close that and use the links below.</p>
-      <details class="cloud-steps"{% if not configured %} open{% endif %}>
-        <summary>{% if configured %}Show the Google Cloud steps again{% else %}The steps, in order{% endif %}</summary>
+      <details class="cloud-steps"{% if not own_project %} open{% endif %}>
+        <summary>{% if own_project %}Show the Google Cloud steps again{% else %}The steps, in order{% endif %}</summary>
         <ol>
           <li>
             <h3>Create the project</h3>
@@ -94,17 +82,18 @@
               <button type="button" class="btn small" data-copy="redirect-uri">Copy</button>
             </div>
             <p>Press <strong>Create</strong>. Google shows a <strong>Client ID</strong> and a <strong>Client secret</strong>:
-               <strong>keep that window open</strong> and paste both in step 2 below.</p>
+               <strong>keep that window open</strong> and paste both in the next step.</p>
           </li>
         </ol>
       </details>
       <p class="muted small">The same steps, with more detail: <a href="{{ guide_url }}" target="_blank" rel="noopener">setup guide</a>.</p>
     </li>
 
-    {# 2. OAuth client #}
-    <li class="step" id="client">
-      <h2>{{ mark("ok" if configured else ("bad" if google_problem == "bad_key" else "todo")) }} 2. The OAuth client</h2>
-      {% if configured %}
+{%- endmacro %}
+{% macro step_client(n) -%}
+        <li class="step" id="client">
+      <h2>{{ mark("ok" if own_project else ("bad" if google_problem == "bad_key" else "todo")) }} {{ n }}. The OAuth client</h2>
+      {% if own_project %}
         <p class="ok">Saved. Client ID <code>{{ client_id }}</code>.</p>
         <p class="muted small">To change it, edit <code>{{ env_path }}</code> and restart Fealty.</p>
       {% else %}
@@ -112,6 +101,7 @@
           <p class="bad">The encryption key in <code>.env</code> is not valid. Saving here makes a new one
              (you will log in again).</p>
         {% endif %}
+        {% if shared %}<p class="warn-text">Saving switches Fealty to your project: you'll connect with Google once more.</p>{% endif %}
         <p>Paste the two values Google showed when you created the client
            (<a href="{{ clients_url }}" target="_blank" rel="noopener">Clients page</a>; if you closed
            that window, open your client there and add a new secret).
@@ -130,30 +120,41 @@
       {% endif %}
     </li>
 
-    {# 3. Connect #}
-    <li class="step" id="connect">
+{%- endmacro %}
+{% macro step_connect(n) -%}
+        <li class="step" id="connect">
       {% set connected = connection and connection.connected %}
-      <h2>{{ mark("ok" if connected else ("bad" if connection and connection.needs_reconnect else "todo")) }} 3. Connect with Google</h2>
+      <h2>{{ mark("ok" if connected else ("bad" if connection and connection.needs_reconnect else "todo")) }} {{ n }}. Connect with Google</h2>
       {% if not configured %}
-        <p class="muted">After step 2.</p>
+        <p class="muted">After the previous step.</p>
       {% elif connected %}
         <p class="ok">Connected since {{ connection.connected_since | localtime }}.</p>
       {% else %}
         {% if connection and connection.needs_reconnect %}<p class="bad">The Google login stopped working: connect again.</p>{% endif %}
+        {% if shared %}
+        <p>Google will warn that <strong>Google hasn't verified this app</strong>: Fealty is a small open-source
+           project. Choose <strong>Advanced</strong> → <strong>Go to Fealty (unsafe)</strong>, then allow
+           <strong>View your YouTube account</strong> (read only: Fealty can't change anything).</p>
+        <a class="btn primary" href="/auth/login">Connect with Google</a>
+        <p class="muted small">Your login and your data stay on this computer: Fealty has no server, and its
+           developer never sees them. Only YouTube's daily quota is shared with other Fealty users.</p>
+        {% else %}
         <p>Google will warn that the app isn't verified: it is your own app. Choose
            <strong>Advanced</strong> → <strong>Go to Fealty (unsafe)</strong>, then allow read-only access.</p>
         <a class="btn primary" href="/auth/login">Connect with Google</a>
         <p class="muted small">If Google shows <code>redirect_uri_mismatch</code>, the redirect URI of step 1 is missing
            from your OAuth client or is written differently.</p>
+        {% endif %}
       {% endif %}
     </li>
 
-    {# 4. YouTube Data API enabled #}
-    <li class="step" id="api">
+{%- endmacro %}
+{% macro step_api(n) -%}
+        <li class="step" id="api">
       {% if api_disabled %}{% set state = "bad" %}
       {% elif subs_run and subs_run.status == "ok" %}{% set state = "ok" %}
       {% else %}{% set state = "todo" %}{% endif %}
-      <h2>{{ mark(state) }} 4. YouTube Data API enabled</h2>
+      <h2>{{ mark(state) }} {{ n }}. {% if shared %}Your subscriptions{% else %}YouTube Data API enabled{% endif %}</h2>
       {% if api_disabled %}
         <p class="bad">Google says YouTube Data API v3 is not enabled in your project.
            <a href="{{ api_library_url }}" target="_blank" rel="noopener">Enable it</a>, wait a minute, then
@@ -167,14 +168,15 @@
       {% endif %}
     </li>
 
-    {# 5. Published (no 7-day login) #}
-    <li class="step" id="publish">
-      <h2>{{ mark("ok" if published else "info") }} 5. No weekly login</h2>
+{%- endmacro %}
+{% macro step_publish(n) -%}
+        <li class="step" id="publish">
+      <h2>{{ mark("ok" if published else "info") }} {{ n }}. No weekly login</h2>
       {% if published %}
         <p class="ok">Your project is published: the login doesn't expire every 7 days.</p>
       {% else %}
         <p>While your project is in <strong>Testing</strong>, Google ends the login every 7 days.
-           To avoid it, do "Fealty's public pages" and "Publish" in <a href="#google-cloud">step 1</a>
+           To avoid it, do "Fealty's public pages" and "Publish" in <a href="#google-cloud">"Your Google Cloud project"</a>
            (<a href="{{ audience_url }}" target="_blank" rel="noopener">publish the app</a>).
            Then connect again once (logins given in Testing keep expiring).</p>
         <form method="post" action="/setup/published">
@@ -184,11 +186,13 @@
       {% endif %}
     </li>
 
-    {# 6. API key for comments #}
-    <li class="step" id="api-key">
-      <h2>{{ mark("ok" if has_api_key else "info") }} 6. Comments (optional)</h2>
-      <p>Reading comments needs an <strong>API key</strong>
-         (<a href="{{ guide_url }}#7-api-key-for-comments-optional" target="_blank" rel="noopener">guide step 7</a>).
+{%- endmacro %}
+{% macro step_key(n) -%}
+        <li class="step" id="api-key">
+      <h2>{{ mark("ok" if has_api_key else "info") }} {{ n }}. Comments (optional)</h2>
+      <p>Reading comments needs an <strong>API key</strong> from a Google Cloud project of your own
+         (<a href="{{ guide_url }}#7-api-key-for-comments-optional" target="_blank" rel="noopener">guide step 7</a>;
+         about 5 minutes, free).
          Saving it tests it with one cheap call (1 unit of quota).</p>
       {% if has_api_key and not key_check %}<p class="ok">An API key is saved.</p>{% endif %}
       {% if key_check %}
@@ -206,7 +210,47 @@
         <button class="btn">Save and test</button>
       </form>
     </li>
+{%- endmacro %}
+{% block body %}
+<main class="page narrow setup">
+  <h1 class="page-title">Set up Fealty</h1>
+  {% if shared %}
+  <p class="muted">Connect your Google account and Fealty reads your subscriptions. Nothing else to set up.</p>
+  {% else %}
+  <p class="muted">
+    Fealty reads your subscriptions through your own (free) Google Cloud project.
+    Follow the steps in order: this page tells you what to click, saves the values and checks each step.
+  </p>
+  {% endif %}
+
+  {% if notice %}<div class="notice {{ notice[0] }}">{{ notice[1] }}</div>{% endif %}
+  {% if problem %}<div class="notice bad" role="alert">{{ problem }}</div>{% endif %}
+
+  {% if shared %}
+  <ol class="steps">
+    {{ step_connect(1) }}
+    {{ step_api(2) }}
+    {{ step_key(3) }}
   </ol>
+  <details class="own-project" id="own-project"{% if problem %} open{% endif %}>
+    <summary>Advanced: use your own Google project</summary>
+    <p class="muted">Instead of Fealty's shared project: your own daily quota (10,000 units) for whole catalogs
+       and no dependence on Fealty's project. About 15 minutes, once.</p>
+    <ol class="steps">
+      {{ step_cloud(1) }}
+      {{ step_client(2) }}
+    </ol>
+  </details>
+  {% else %}
+  <ol class="steps">
+    {{ step_cloud(1) }}
+    {{ step_client(2) }}
+    {{ step_connect(3) }}
+    {{ step_api(4) }}
+    {{ step_publish(5) }}
+    {{ step_key(6) }}
+  </ol>
+  {% endif %}
 
   {% if configured and connection and connection.connected %}
     <p><a class="btn primary" href="/">Go to your feed</a></p>

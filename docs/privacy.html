@@ -21,7 +21,7 @@
 
   <main>
     <h1>Privacy policy</h1>
-    <p class="muted mono">Last updated: 5 December 2026</p>
+    <p class="muted mono">Last updated: 9 December 2026</p>
 
     <div class="box">
       <strong>In short:</strong> Fealty runs on your own computer. What it reads from your YouTube account stays
@@ -32,10 +32,29 @@
     <h2>Who this policy is about</h2>
     <p>
       Fealty is open-source software (<a href="https://github.com/OteroCRRLL/fealty">source code</a>). There is no
-      Fealty service or server: each person installs their own copy and connects it to their own Google Cloud
-      project. This policy describes what the software does. Whoever runs a copy is the only one who has access to
+      Fealty service or server: each person installs their own copy, which connects to Google directly from their
+      computer. This policy describes what the software does. Whoever runs a copy is the only one who has access to
       its data. If you run a modified copy, its behaviour may differ.
     </p>
+    <h3>Fealty's shared Google project</h3>
+    <p>
+      To connect to Google, a copy of Fealty uses either <strong>Fealty's shared Google project</strong> (the
+      default: nothing to set up) or a Google Cloud project of your own. A Google project is what identifies an app
+      on Google's sign-in page ("Fealty wants to access your Google account") and what YouTube counts the daily API
+      quota against. With the shared project:
+    </p>
+    <ul>
+      <li>your login and your data still stay on your computer: they go between your computer and Google only, never
+        through the project's owner, who has no server and cannot see who you are, what you subscribe to or what you
+        watch;</li>
+      <li>the owner of the project can only see what Google Cloud shows any project owner: totals such as the number
+        of API calls per day and how many accounts have given the app access;</li>
+      <li>the daily quota is shared with other Fealty users, so each copy uses a limited share of it;</li>
+      <li>the project's identifier and its "client secret" are included in every Fealty download, so anyone can read
+        them. Google treats
+        the secret of a desktop app as not confidential; your login is protected by your own approval on Google's
+        page, by Google sending the answer only to your own computer, and by a one-time code (PKCE).</li>
+    </ul>
 
     <h2>YouTube API Services</h2>
     <p>

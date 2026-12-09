@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
@@ -225,8 +226,8 @@ def test_setup_saves_google_values_and_connects_without_a_restart(
     login = client.get("/auth/login")
     assert login.headers["location"].startswith("https://accounts.google.com/")
     assert GOOD_CLIENT_ID in login.headers["location"]
-    # The feed is reachable now, and the secret is never shown back.
-    assert client.get("/").status_code == 200
+    # Until you connect, the feed sends you to Setup; the secret is never shown back.
+    assert client.get("/").headers["location"] == "/setup"  # to press "Connect with Google"
     page = client.get("/setup").text
     assert "GOCSPX-s3cret_value" not in page
     assert "Saved. Client ID" in page
@@ -327,3 +328,81 @@ def test_marking_the_project_published_stops_the_countdown(
         assert "Your project is published" in client.get("/setup").text
     assert _env(google_settings.env_path)["FEALTY_GOOGLE__TESTING_TOKEN_DAYS"] == "0"
     assert google_settings.google.testing_token_days == 0
+
+
+# --- Fealty's shared Google project -----------------------------------------------------------
+
+SHARED_ID = "999999999999-sharedclient0000000000000000000.apps.googleusercontent.com"
+SHARED_SECRET = "GOCSPX-shared-public-by-design"
+
+
+@pytest.fixture
+def shared_run(settings: Settings, http: httpx.Client) -> Iterator[tuple[FastAPI, TestClient]]:
+    """A fresh install with Fealty's shared project in config.toml and no .env."""
+    settings.google.shared_client_id = SHARED_ID
+    settings.google.shared_client_secret = SHARED_SECRET
+    settings.quota.daily_budget = 100
+    settings.quota.shared_daily_budget = 40
+    app = create_app(settings, http=http, start_scheduler=False)
+    with TestClient(app, base_url=LOCAL, follow_redirects=False) as client:
+        yield app, client
+
+
+def test_shared_project_needs_nothing_set_up(
+    shared_run: tuple[FastAPI, TestClient], settings: Settings
+) -> None:
+    app, client = shared_run
+    # The key that encrypts the login was made and saved by itself.
+    Fernet(_env(settings.env_path)["FEALTY_GOOGLE__TOKEN_KEY"].encode())
+    health = client.get("/health").json()
+    assert (health["google"], health["google_project"]) == ("configured", "shared")
+    # Smaller share of the project's quota per PC, and fewer stored videos per channel.
+    assert health["quota_budget"] == 40
+    assert app.state.google.sync._settings.catalog_max_videos == 300
+    # First run: the feed sends you to Setup, which is one button.
+    assert client.get("/").headers["location"] == "/setup"
+    page = client.get("/setup").text
+    assert 'href="/auth/login">Connect with Google' in page
+    assert "Advanced: use your own Google project" in page
+    assert "No weekly login" not in page  # the shared project is published
+    login = client.get("/auth/login").headers["location"]
+    assert SHARED_ID in login
+
+
+def test_shared_login_uses_the_shared_client(
+    shared_run: tuple[FastAPI, TestClient], router: respx.Router
+) -> None:
+    _, client = shared_run
+    token = fakes.mock_token(router, fakes.token_ok("access-1", refresh_token="refresh-1"))
+    login = client.get("/auth/login").headers["location"]
+    state = parse_qs(urlparse(login).query)["state"][0]
+    fakes.mock_subscriptions(router, [[]])
+    client.get(f"/auth/callback?state={state}&code=abc")
+    sent = parse_qs(token.calls.last.request.content.decode())
+    assert sent["client_id"] == [SHARED_ID]
+    assert sent["client_secret"] == [SHARED_SECRET]
+    assert client.get("/health").json()["google_connected"] is True
+
+
+def test_switching_to_your_own_project(
+    shared_run: tuple[FastAPI, TestClient], settings: Settings, router: respx.Router
+) -> None:
+    app, client = shared_run
+    app.state.google.store.save("shared-refresh-token", "s")  # connected with the shared project
+    revoke = router.post("https://oauth2.googleapis.com/revoke").mock(
+        return_value=httpx.Response(200)
+    )
+    token = _token(client.get("/setup").text)
+    resp = client.post(
+        "/setup/google",
+        data={"token": token, "client_id": GOOD_CLIENT_ID, "client_secret": "GOCSPX-mine"},
+    )
+    assert resp.status_code == 303
+    assert _env(settings.env_path)["FEALTY_GOOGLE__CLIENT_ID"] == GOOD_CLIENT_ID
+    health = client.get("/health").json()
+    assert health["google_project"] == "own"
+    assert health["quota_budget"] == 100  # your own project's budget again
+    assert health["google_connected"] is False  # the shared login doesn't work with your client
+    assert revoke.call_count == 1  # and it is given back to Google
+    assert app.state.google.sync._settings.catalog_max_videos == 0
+    assert GOOD_CLIENT_ID in client.get("/auth/login").headers["location"]
