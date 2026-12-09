@@ -144,3 +144,37 @@ Takeout export (zip, JSON or HTML) marks the videos of your channels as watched,
 has them; videos you marked yourself are never changed, and "Undo import" removes only the imported marks. No API
 quota, the file is read on the PC and not kept. Videos of channels you subscribe to later are not marked: import
 again after the new channel's catalog is synced.
+
+## Phase 11 — Try it in one click (planned with the owner 2026-12-08)
+
+Goal: real users. The 15-minute Google Cloud setup is why almost nobody tried Fealty (Reddit post, a tester asked
+to pay for a "free trial", the owner got lost in the steps). Today OAuth is only truly needed for one thing, the
+subscription list; everything else is public data.
+
+Chosen: Fealty ships with the owner's own OAuth client ("desktop app" type), so a new user only presses
+"Connect with Google". Each install still runs on the user's PC: their data and login never reach the owner; only
+the quota is shared (10,000 units/day per Google project). Using your own Google project stays as an advanced
+option. Rejected for now: a shared "Fealty Hub" server (quota doesn't scale: 100 users ≈ 6,000 channels ≈ 100k–280k
+units to download once and 1,500–4,600 units/day to refresh; costs money; it would see everyone's subscriptions),
+a hosted web app (same, plus Google's sensitive-scope verification), scraping (YouTube's terms, fragile).
+
+Measured on the owner's data (43 channels, 49,443 long-form videos; per channel median 384, mean 1,150, max
+8,800): first download 2,338 units, then 39–123 units/day. A user with 1,000 subscriptions would need
+16,000–46,000 units to start and 250–770/day, hence the caps below.
+
+- **11.0 Checks and decisions.** Owner: a separate Gmail for the Fealty project (its support email is shown to
+  every user). Spike: a desktop-type client logs in on any port with PKCE; an unverified app in production lets an
+  outside account in (up to 100 users, no 7-day expiry); a published client secret is not disabled. Release
+  v0.3.1 (port fix, history import, clearer Setup page).
+- **11.1 Protect the quota.** First feed from RSS (free) right after connecting, then the catalog fills in
+  gradually; with the shared project: at most N stored videos per channel and a daily unit cap per install; sync
+  times spread at random.
+- **11.2 "Connect with Google" in one click** with the built-in client; own project as the advanced path
+  (existing users notice nothing); any port works (ends the port-8000 problem); privacy policy updated.
+- **11.3 Remote cap and messages.** A small config file on GitHub Pages lowers every install's cap if the shared
+  quota gets tight (no data collected); clear "shared quota full today" message and the option to paste your own
+  API key.
+- **11.4 Release and measure.** v0.4.0, a 20-second GIF, a post where users are (not r/SideProjects); record
+  downloads, issues and quota used.
+- Later, only if needed: Google verification and quota audit (near 100 users; ask the owner before sending
+  anything), easy mode with Takeout's `subscriptions.csv` + RSS (no Google login at all), Docker.
