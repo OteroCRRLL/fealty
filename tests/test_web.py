@@ -625,7 +625,19 @@ def test_the_quota_only_shows_near_the_limit(client: TestClient, router: respx.R
     _login(client, router)
     quota = client.app.state.google.youtube.quota  # type: ignore[attr-defined]
     assert 'class="quota"' not in client.get("/library").text
-    quota.record("videos.list", int(quota.budget * 0.8) - quota.used_today())
+    quota.record("videos.list", int(quota.budget * 0.8) - 1 - quota.used_today())
+    assert 'class="quota"' not in client.get("/library").text  # just below 80%
+    quota.record("videos.list", 1)
+    assert 'class="quota"' in client.get("/library").text
+
+
+def test_the_quota_shows_while_google_pauses_it(client: TestClient, router: respx.Router) -> None:
+    """Google can say "used up" before our own count reaches 80%: show it then too."""
+    fakes.mock_subscriptions(router, [[]])
+    _login(client, router)
+    quota = client.app.state.google.youtube.quota  # type: ignore[attr-defined]
+    assert quota.used_today() < quota.budget * 0.8
+    quota.pause_until_reset()
     assert 'class="quota"' in client.get("/library").text
 
 

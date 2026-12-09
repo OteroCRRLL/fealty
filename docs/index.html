@@ -4,79 +4,227 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Fealty: a loyal player for your YouTube subscriptions</title>
-  <meta name="description" content="Fealty is a free, open-source app that runs on your own computer and shows a fair, random feed of the YouTube channels you subscribe to. No Shorts, no algorithm.">
+  <title>Fealty: every YouTube channel you follow gets its turn</title>
+  <meta name="description" content="Fealty is a free, open-source app that runs on your own computer and turns your YouTube subscriptions into a fair, shuffled feed. No Shorts, no algorithm picking for you.">
   <link rel="icon" href="favicon.png">
-  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="landing.css">
+  <!-- Link previews (Reddit, X, chats) -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Fealty: every YouTube channel you follow gets its turn">
+  <meta property="og:description" content="A free, open-source YouTube front-end that runs on your PC. Fair turns for every channel, no Shorts, no algorithm picking for you.">
+  <meta property="og:url" content="https://oterocrrll.github.io/fealty/">
+  <meta property="og:image" content="https://oterocrrll.github.io/fealty/screenshots/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
-  <nav>
-    <a class="logo" href="./" aria-label="Fealty home">
-      <svg viewBox="0 0 100 100" aria-hidden="true"><defs><path id="b" d="M50 44 C38 40 30 26 36 8 C38 22 48 30 62 30 C56 34 52 38 50 44 Z"/></defs><use href="#b"/><use href="#b" transform="rotate(120 50 50)"/><use href="#b" transform="rotate(240 50 50)"/></svg>
-      <span>fealty<span class="cursor">_</span></span>
-    </a>
-    <span class="spacer"></span>
-    <a href="privacy.html">Privacy</a>
-    <a href="https://github.com/OteroCRRLL/fealty">GitHub</a>
-  </nav>
+<nav aria-label="Main"><div class="wrap">
+  <a class="logo" href="./" aria-label="Fealty home">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><defs><path id="b" d="M50 44 C38 40 30 26 36 8 C38 22 48 30 62 30 C56 34 52 38 50 44 Z"/></defs><use href="#b"/><use href="#b" transform="rotate(120 50 50)"/><use href="#b" transform="rotate(240 50 50)"/></svg>
+    <span>fealty<span class="cursor">_</span></span>
+  </a>
+  <div class="links"><a href="#why">why</a><a href="#features">features</a><a href="#how">how</a><a href="#install">install</a><a href="#changelog">changelog</a><a href="#faq">faq</a></div>
+  <a class="btn small" href="https://github.com/OteroCRRLL/fealty">github ↗</a>
+</div></nav>
 
-  <main class="wide">
-    <h1>A loyal player for your YouTube subscriptions</h1>
-    <p class="lead">The channels you follow, shuffled fairly. No Shorts, and no algorithm learning from your clicks.</p>
-
-    <div class="actions">
-      <a class="button" href="#install">Install</a>
-      <a class="button ghost" href="https://github.com/OteroCRRLL/fealty">Source code</a>
+<main class="wrap">
+  <header class="hero">
+    <div class="typed" aria-hidden="true"><span>fealty --fair --no-shorts</span></div>
+    <h1>Every channel you follow <span class="hl">gets its turn.</span></h1>
+    <p class="lead">An open-source YouTube front-end that runs on your own PC. It shuffles your subscriptions so daily uploaders don't bury the creator who posts once a month. No Shorts, no algorithm picking for you, no server.</p>
+    <div class="cta"><a class="btn on" href="#install">[ install for windows ]</a><a class="btn" href="https://github.com/OteroCRRLL/fealty">[ github ↗ ]</a></div>
+    <div class="meta">latest <b id="latest-version">v0.4.1</b> · setup <b>~2 min</b> · <b>MIT</b> · docker for linux/macos</div>
+    <div class="window">
+      <div class="t"><span>~/fealty — feed</span><span><b>●</b> 20 channels · 10,003 videos · 0 shorts</span></div>
+      <img src="screenshots/showcase-feed.webp" width="1440" height="900" alt="Fealty's feed: videos from CGP Grey, Kurzgesagt, COLORS, Tom Scott, Noclip and Adam Ragusea, some from this week and some from years ago, with the list of followed channels on the left.">
     </div>
+  </header>
 
-    <h2 id="install">Install (Windows, about 2 minutes)</h2>
-    <p>Open <strong>PowerShell</strong> (Start menu → type "PowerShell"), paste this line and press Enter:</p>
-    <pre class="install"><code>powershell -ExecutionPolicy Bypass -c "irm https://oterocrrll.github.io/fealty/install.ps1 | iex"</code></pre>
-    <p class="muted">
-      It installs <a href="https://docs.astral.sh/uv/">uv</a> (which brings Python), downloads Fealty into your user
-      folder, creates a desktop shortcut and opens Fealty's Setup page. There, press <strong>Connect with Google</strong>
-      and you're done: no Google Cloud project to create. Fealty updates itself from its Status page.
-      Linux, macOS or a home server? Use <a href="https://github.com/OteroCRRLL/fealty/blob/main/docs/docker.md">Docker</a>.
-      <a href="https://github.com/OteroCRRLL/fealty/blob/main/docs/install.ps1">Read the script</a> before running it,
-      if you like.
-    </p>
+  <div class="out">
+    <div class="prompt">fealty --stats</div>
+    <div class="rows">
+      <div><b>0</b><span>shorts in your feed</span></div>
+      <div><b>0</b><span>recommendation algorithms</span></div>
+      <div><b>localhost</b><span>runs on your PC, no Fealty server</span></div>
+      <div><b>1 click</b><span>connect with google (read-only)</span></div>
+    </div>
+  </div>
 
-    <img class="shot" src="screenshots/feed.webp" alt="The Fealty feed: a grid of videos from the channels you subscribe to, with a sidebar of channels and filters.">
+  <section id="why">
+    <div class="split">
+      <div>
+        <h2>why</h2>
+        <p class="big">YouTube keeps showing you <em>the same few channels.</em></p>
+        <p class="sub">You subscribed to the small creator too. Fealty gives every channel you follow a fair turn, digs out videos you missed years ago, and never picks videos from what you click.</p>
+        <div class="diff"><span class="m">- a home page tuned for watch time</span>
+<span class="m">- the same giants, Shorts, rewatches</span>
+<span class="p">+ the channels you follow</span>
+<span class="p">+ a fair turn for each of them</span>
+<span class="p">+ old gems from years ago</span>
+<span class="p">+ guests your creators vouch for (optional)</span></div>
+      </div>
+      <div class="frame"><div class="t">~/fealty — newest</div><img src="screenshots/showcase-newest.webp" width="1440" height="900" loading="lazy" alt="The Newest view: every upload from your subscriptions in order."></div>
+    </div>
+  </section>
 
-    <h2>What it is</h2>
-    <p>
-      Fealty is a free, open-source app that runs on <strong>your own computer</strong>. It reads the list of channels you
-      subscribe to on YouTube and builds a home page from them, giving every channel its turn, whether it uploads
-      daily or once a month. Nothing learns from what you click. You watch videos in YouTube's own embedded player.
-    </p>
-    <ul class="features">
-      <li><strong>Your subscriptions</strong>, kept in sync with your YouTube account, plus a few labelled "guests" that several of your creators recommend (optional).</li>
-      <li><strong>Fair and random</strong>: new uploads get a share of every feed, older videos still turn up.</li>
-      <li><strong>No Shorts.</strong> Videos you watched or hid don't come back.</li>
-      <li><strong>Newest</strong>: every upload from your subscriptions in order, when you'd rather not miss anything.</li>
-      <li>Import your YouTube watch history, so videos you already saw never show up.</li>
-      <li>Continue watching, watch later, filters, likes and comments (read-only).</li>
-    </ul>
+  <section id="features">
+    <h2>features</h2>
+    <p class="big">Everything you subscribed for. <em>No algorithm in between.</em></p>
+    <div class="grid">
+      <div class="cell"><span class="k">fair_turns</span><h3>Every channel, its share</h3><p>Daily uploaders and once-a-month creators, side by side.</p></div>
+      <div class="cell"><span class="k">no_shorts</span><h3>Long-form only</h3><p>No Shorts. Watched and hidden videos never come back.</p></div>
+      <div class="cell"><span class="k">old_gems</span><h3>Years-old favourites</h3><p>A slice of every feed digs into the back catalog.</p></div>
+      <div class="cell"><span class="k">newest</span><h3>Miss nothing</h3><p>Every upload, in order. Seen ones are dimmed.</p></div>
+      <div class="cell"><span class="k">history_import</span><h3>Bring your history</h3><p>Import what you watched on YouTube, so nothing repeats. Read on your PC, not kept.</p></div>
+      <div class="cell"><span class="k">phone</span><h3>On your phone</h3><p>Open it from your phone with a PIN, installable like an app.</p></div>
+      <div class="cell"><span class="k">guests</span><h3>Vouched-for guests</h3><p>1 in 10 cards: channels at least two of your creators recommend. Labelled, and off in one click.</p></div>
+      <div class="cell"><span class="k">star</span><h3>Star a channel</h3><p>Give a favourite's new uploads a boost.</p></div>
+      <div class="cell"><span class="k">filters</span><h3>Filters</h3><p>By length, new uploads only, or one channel.</p></div>
+    </div>
+  </section>
 
-    <h2>Your data</h2>
-    <p>
-      There is no Fealty server and no account to create. Each person runs their own copy, which logs in through
-      Fealty's shared Google project (or a project of your own, if you prefer). Fealty only asks Google for
-      <em>read-only</em> access to your YouTube account, keeps what it reads on your computer, and never sends it to
-      the authors or anyone else. Only YouTube's daily quota is shared between users.
-      Details in the <a href="privacy.html">privacy policy</a>.
-    </p>
+  <section id="how">
+    <h2>how it works</h2>
+    <p class="big">Two minutes, <em>then just watch.</em></p>
+    <div class="steps">
+      <div class="step"><b>[1]</b><h3>Install</h3><p>One line in PowerShell. A desktop shortcut appears; later updates are one click.</p></div>
+      <div class="step"><b>[2]</b><h3>Connect</h3><p>Press "Connect with Google". Read-only: Fealty can't change anything in your account.</p></div>
+      <div class="step"><b>[3]</b><h3>Watch</h3><p>Your feed is ready in a minute; older videos keep arriving in the background.</p></div>
+    </div>
+  </section>
 
-    <h2>Terms</h2>
-    <p>
-      Fealty uses YouTube API Services. By using Fealty you agree to be bound by the
-      <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and Google's handling of your data is
-      covered by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. Fealty is free software
-      under the <a href="https://github.com/OteroCRRLL/fealty/blob/main/LICENSE">MIT license</a>, provided "as is",
-      without warranty.
-    </p>
-  </main>
+  <section id="install">
+    <h2>install</h2>
+    <div class="install">
+      <div class="tabs" role="tablist" aria-label="How to install">
+        <button role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="true">windows</button>
+        <button role="tab" id="tab-docker" aria-controls="panel-docker" aria-selected="false" tabindex="-1">docker</button>
+        <button role="tab" id="tab-hand" aria-controls="panel-hand" aria-selected="false" tabindex="-1">by hand</button>
+      </div>
+      <div class="panel" id="panel-windows" role="tabpanel" aria-labelledby="tab-windows">
+        <button class="copy" data-copy="cmd-windows">copy</button>
+        <pre id="cmd-windows">powershell -ExecutionPolicy Bypass -c "irm https://oterocrrll.github.io/fealty/install.ps1 | iex"</pre>
+        <p>Open <strong>PowerShell</strong> (Start → type "PowerShell"; not the old Command Prompt), paste and press Enter. It installs <a class="inline" href="https://docs.astral.sh/uv/">uv</a> (which brings Python), puts Fealty in your user folder, adds a desktop shortcut and opens the Setup page. <a class="inline" href="install.ps1">Read the script</a> first, if you like.</p>
+      </div>
+      <div class="panel" id="panel-docker" role="tabpanel" aria-labelledby="tab-docker" hidden>
+        <button class="copy" data-copy="cmd-docker">copy</button>
+        <pre id="cmd-docker">docker compose up -d</pre>
+        <p>For Linux, macOS or a home server. Download <code>fealty.zip</code> from the <a class="inline" href="https://github.com/OteroCRRLL/fealty/releases/latest">latest release</a>, unzip it, run this in its folder and open http://127.0.0.1:8000. Guide: <a class="inline" href="https://github.com/OteroCRRLL/fealty/blob/main/docs/docker.md">docs/docker.md</a>.</p>
+      </div>
+      <div class="panel" id="panel-hand" role="tabpanel" aria-labelledby="tab-hand" hidden>
+        <button class="copy" data-copy="cmd-hand">copy</button>
+        <pre id="cmd-hand">uv sync
+uv run fealty</pre>
+        <p>Any system with <a class="inline" href="https://docs.astral.sh/uv/">uv</a>. Download <code>fealty.zip</code> from the <a class="inline" href="https://github.com/OteroCRRLL/fealty/releases/latest">latest release</a> (not a git clone: only the release has the one-click Google login), unzip it, run these in its folder and open http://127.0.0.1:8000.</p>
+      </div>
+    </div>
+  </section>
 
-  <footer>Fealty is an independent open-source project, not affiliated with or endorsed by YouTube or Google.</footer>
+  <section id="changelog">
+    <h2>changelog</h2>
+    <p class="big">Actively developed.</p>
+    <!-- Filled from GitHub's public API when the page loads; this list is the fallback. -->
+    <div class="gitlog" id="releases">
+      <a class="row" href="https://github.com/OteroCRRLL/fealty/releases/tag/v0.4.1"><span class="v">v0.4.1</span><span>Security and reliability fixes before the public launch.</span><span class="d">2026-12-09</span></a>
+      <a class="row" href="https://github.com/OteroCRRLL/fealty/releases/tag/v0.4.0"><span class="v">v0.4.0</span><span>Connect with Google in one click; Docker.</span><span class="d">2026-12-09</span></a>
+      <a class="row" href="https://github.com/OteroCRRLL/fealty/releases/tag/v0.3.0"><span class="v">v0.3.0</span><span>Newest view; Fealty on your phone.</span><span class="d">2026-12-05</span></a>
+    </div>
+    <p class="sub" style="margin-top:14px"><a class="inline" href="https://github.com/OteroCRRLL/fealty/blob/main/CHANGELOG.md">full changelog →</a></p>
+  </section>
+
+  <section id="privacy">
+    <div class="split">
+      <div>
+        <h2>your data</h2>
+        <p class="big">There is no Fealty server.</p>
+        <p class="sub">Each person runs their own copy. It logs in through Fealty's shared Google project (or a project of your own, if you prefer) and only asks for <em>read-only</em> access to your YouTube account. What it reads stays on your computer and is never sent to the authors or anyone else. Only YouTube's daily quota is shared between users. Details in the <a class="inline" href="privacy.html">privacy policy</a>.</p>
+      </div>
+      <div class="frame"><div class="t">~/fealty — watch</div><img src="screenshots/showcase-watch.webp" width="1440" height="900" loading="lazy" alt="Watching a video in Fealty: YouTube's player, with no recommendations next to it."></div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <h2>faq</h2>
+    <div class="faq">
+      <details open><summary>Why does Google say the app isn't verified?</summary><p>Fealty is a small open-source project still waiting for Google's review. Choose Advanced → Go to Fealty. It only asks for read-only access: it can't change anything in your account.</p></details>
+      <details><summary>Does it ever show channels I don't follow?</summary><p>Only "guests": channels that at least two creators you follow recommend on their channel page or in their videos. They take 1 in 10 cards, are clearly labelled and aren't picked from what you click. Turn them off in Settings → Guests, or dismiss one with "Not interested".</p></details>
+      <details><summary>Is it free? Are there ads?</summary><p>Fealty is free and open source (MIT), with no account and no ads of its own. Videos play in YouTube's own embedded player, so YouTube may show its usual ads in them.</p></details>
+      <details><summary>Can the developer see my data?</summary><p>No. There is no Fealty server: everything stays on your PC.</p></details>
+      <details><summary>Mac or Linux?</summary><p>Yes, with Docker, or by hand with uv. The one-line installer is for Windows.</p></details>
+      <details><summary>Does it work on my phone?</summary><p>Yes: with Fealty running on your PC, open it from your phone through Tailscale (free), protected by a PIN. <a class="inline" href="https://github.com/OteroCRRLL/fealty/blob/main/docs/phone.md">How</a>.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <div class="final">
+      <p class="big">Your subscriptions, <em>the way you meant them.</em></p>
+      <p class="sub">Free, open source, two minutes to set up.</p>
+      <a class="btn on" href="#install">[ install fealty ]</a>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <div class="cols">
+    <div><div class="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#b"/><use href="#b" transform="rotate(120 50 50)"/><use href="#b" transform="rotate(240 50 50)"/></svg><span>fealty<span class="cursor">_</span></span></div><p style="margin-top:10px">An independent open-source project, not affiliated with or endorsed by YouTube or Google.</p></div>
+    <div><h3>project</h3><a href="https://github.com/OteroCRRLL/fealty/releases">releases</a><a href="https://github.com/OteroCRRLL/fealty/blob/main/CHANGELOG.md">changelog</a><a href="https://github.com/OteroCRRLL/fealty">github</a></div>
+    <div><h3>help</h3><a href="https://github.com/OteroCRRLL/fealty/blob/main/docs/docker.md">docker guide</a><a href="https://github.com/OteroCRRLL/fealty/blob/main/docs/phone.md">phone</a><a href="https://github.com/OteroCRRLL/fealty/issues">report a problem</a></div>
+    <div><h3>legal</h3><a href="privacy.html">privacy</a><a href="https://github.com/OteroCRRLL/fealty/blob/main/LICENSE">mit license</a></div>
+  </div>
+  <p class="terms">Fealty uses YouTube API Services. By using Fealty you agree to be bound by the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and Google's handling of your data is covered by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. Fealty is free software under the MIT license, provided "as is", without warranty.</p>
+</div></footer>
+
+<script>
+// Install tabs.
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function select(tab) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  }
+}
+for (const [i, tab] of tabs.entries()) {
+  tab.addEventListener("click", () => select(tab));
+  tab.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step) { const next = tabs[(i + step + tabs.length) % tabs.length]; select(next); next.focus(); }
+  });
+}
+
+// Copy buttons.
+for (const button of document.querySelectorAll(".copy")) {
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
+      button.textContent = "copied";
+    } catch { button.textContent = "select it"; }
+    setTimeout(() => (button.textContent = "copy"), 1600);
+  });
+}
+
+// Latest releases from GitHub's public API (no personal data; the static list stays if it fails).
+fetch("https://api.github.com/repos/OteroCRRLL/fealty/releases?per_page=3", { headers: { Accept: "application/vnd.github+json" } })
+  .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+  .then((releases) => {
+    if (!Array.isArray(releases) || !releases.length) return;
+    const list = document.getElementById("releases");
+    list.replaceChildren(...releases.map((rel) => {
+      const row = document.createElement("a");
+      row.className = "row";
+      row.href = String(rel.html_url).startsWith("https://github.com/OteroCRRLL/fealty/") ? rel.html_url : "https://github.com/OteroCRRLL/fealty/releases";
+      // First line of the notes as plain text (the CSS ends long ones with "…").
+      const line = String(rel.body || rel.name || "").split("\n").find((l) => l.trim() && !l.startsWith("#")) || "";
+      const summary = line.replace(/^\s*[-*]\s+/, "").replace(/[*_`]/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+      const cells = [[rel.tag_name, "v"], [summary, "s"], [String(rel.published_at).slice(0, 10), "d"]];
+      for (const [text, cls] of cells) { const s = document.createElement("span"); s.className = cls; s.textContent = text; row.append(s); }
+      return row;
+    }));
+    document.getElementById("latest-version").textContent = releases[0].tag_name;
+  })
+  .catch(() => {});
+</script>
 </body>
 </html>

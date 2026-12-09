@@ -8,6 +8,8 @@
 **A loyal player for your YouTube subscriptions: the channels you follow, shuffled fairly,
 no Shorts, no algorithm.**
 
+![Fealty in action: connect with Google, a fair feed of your subscriptions, the Newest view and the player](docs/screenshots/demo.webp)
+
 YouTube's home page tends to show the same few big channels, buries smaller creators you
 subscribed to, fills the gaps with Shorts and recommendations, and keeps bringing back videos
 you already watched. Fealty is a small app that runs on your own computer and builds the feed
@@ -15,7 +17,8 @@ the other way round:
 
 - **Your subscriptions.** Synced from your Google account, kept up to date automatically.
 - **Fair and random.** Every channel gets its turn, whether it uploads daily or once a month.
-  Nothing learns from what you click: only your explicit actions change the feed.
+  No algorithm picks for you: watched videos drop out, and only what you choose (hide, star,
+  "Not interested") changes the feed.
 - **New uploads get a share** of every feed (30% by default); older videos still turn up, with
   a small chance for "old gems".
 - **No Shorts, ever.** Watched videos and videos you hide never come back.
@@ -31,7 +34,7 @@ the other way round:
 - **Private and free.** Your data stays in a local SQLite file; it uses YouTube's official API
   within the free daily quota.
 
-![The feed](docs/screenshots/feed.webp)
+![The feed](docs/screenshots/showcase-feed.webp)
 
 | Watching a video | Continue watching and watch later | Settings |
 |---|---|---|
