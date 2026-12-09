@@ -102,6 +102,7 @@ def client(
     router.get(fakes.PLAYLIST_ITEMS_URL, name="playlists").mock(
         return_value=httpx.Response(200, json={"items": []})
     )
+    router.get(fakes.RSS_FEED_URL, name="rss").mock(return_value=fakes.rss_feed([]))
     app = create_app(google_settings, http=http, clock=clock, start_scheduler=False)
     with TestClient(app, base_url=LOCAL, follow_redirects=False) as c:
         yield c
@@ -136,8 +137,9 @@ def test_login_flow_connects_and_syncs_channels(client: TestClient, router: resp
     assert "Your channels (2)" in page
     # Sorted case-insensitively.
     assert page.index("alpha channel") < page.index("Zeta channel")
-    # 1 subscriptions page + 2 (empty) playlist pages per channel (first pass + full pass).
-    assert "5 / 100 units used" in page
+    # 1 subscriptions page + 1 (empty) playlist page per channel; the first pass reads the
+    # free RSS feeds.
+    assert "3 / 100 units used" in page
     assert "2 channels, 0 videos" in page  # catalog run summary
     assert client.get("/health").json()["google_connected"] is True
 
@@ -226,6 +228,11 @@ def _connect_with_videos(client: TestClient, router: respx.Router) -> None:
                 if request.url.params["playlistId"] == "UULF1"
                 else []
             },
+        )
+    )
+    router.routes["rss"].mock(
+        side_effect=lambda request: fakes.rss_feed(
+            [f"a{i}" for i in range(5)] if request.url.params["playlist_id"] == "UULF1" else []
         )
     )
     fakes.mock_videos(router, [fakes.video_item(f"a{i}", title=f"Alpha {i}") for i in range(5)])
@@ -525,6 +532,7 @@ def test_watch_comments_with_api_key(
     router.get(fakes.PLAYLIST_ITEMS_URL, name="playlists").mock(
         return_value=httpx.Response(200, json={"items": []})
     )
+    router.get(fakes.RSS_FEED_URL, name="rss").mock(return_value=fakes.rss_feed([]))
     app = create_app(google_settings, http=http, clock=clock, start_scheduler=False)
     with TestClient(app, base_url=LOCAL, follow_redirects=False) as client:
         _connect_with_videos(client, router)

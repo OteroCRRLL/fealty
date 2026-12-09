@@ -359,6 +359,9 @@ def test_guest_discovery_waits_for_catalogs(
         assert channel is not None
         channel.catalog_synced_at = NOW
     assert sync.guests_due()
+    # Guests are extra: they never use the daily quota reserve.
+    sync._yt.quota.record("other", 990)
+    assert not sync.guests_due()
 
 
 def test_guest_channel_not_repeated_within_a_session(

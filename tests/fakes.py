@@ -116,7 +116,10 @@ def video_item(
 
 
 def mock_playlist(router: respx.Router, playlist_id: str, video_ids: list[str]) -> respx.Route:
-    """Serve a playlist's items, 50 per page, linked with page tokens."""
+    """Serve a playlist's items, 50 per page, linked with page tokens.
+
+    Like YouTube, its free RSS feed shows the latest 15 (``mock_rss`` replaces it)."""
+    mock_rss(router, playlist_id, video_ids[:RSS_LATEST])
     pages = [video_ids[i : i + 50] for i in range(0, len(video_ids), 50)] or [[]]
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -136,6 +139,7 @@ def mock_playlist(router: respx.Router, playlist_id: str, video_ids: list[str]) 
 
 
 def mock_missing_playlist(router: respx.Router, playlist_id: str) -> respx.Route:
+    mock_rss(router, playlist_id, httpx.Response(404))
     return router.get(PLAYLIST_ITEMS_URL, params__contains={"playlistId": playlist_id}).mock(
         return_value=api_error(404, "playlistNotFound")
     )
@@ -150,6 +154,10 @@ def mock_videos(router: respx.Router, items: list[dict]) -> respx.Route:
         return httpx.Response(200, json={"items": [by_id[i] for i in ids if i in by_id]})
 
     return router.get(VIDEOS_URL).mock(side_effect=handler)
+
+
+# YouTube's RSS feeds list the latest 15 videos.
+RSS_LATEST = 15
 
 
 def rss_feed(video_ids: list[str]) -> httpx.Response:

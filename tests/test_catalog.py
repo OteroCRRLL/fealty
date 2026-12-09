@@ -158,9 +158,9 @@ def test_catalog_download_stores_videos_and_costs_one_unit_per_50(
     result = service.sync_catalogs("manual")
 
     assert (result.channels, result.videos_new, result.unavailable) == (2, 60, 1)
-    # Pass 1 (newest 50): UCa 1 page + 1 batch, UCb 1 failed call.
-    # Pass 2 (rest): UCa 2 pages + 1 batch (the 11 not yet known), UCb 1 failed call.
-    assert result.units == 7
+    # Pass 1 (RSS, free): UCa's latest 15 in 1 batch; UCb has no feed.
+    # Pass 2 (rest): UCa 2 pages + 1 batch (the 46 not yet known), UCb 1 failed call.
+    assert result.units == 5
     a = _videos(sessions, "UCa")
     assert sum(v.available for v in a.values()) == 60
     assert a["gone"].available is False
@@ -179,13 +179,13 @@ def test_catalog_download_skips_done_channels(
     route = fakes.mock_playlist(router, "UULFa", ["a1"])
     fakes.mock_videos(router, [fakes.video_item("a1")])
     service.sync_catalogs("manual")
-    assert route.call_count == 2  # first pass + full pass
+    assert route.call_count == 1  # full pass (the first pass reads the free RSS feed)
     second = service.sync_catalogs("manual")
     assert second.channels == 0
-    assert route.call_count == 2
+    assert route.call_count == 1
 
 
-def test_quota_stop_keeps_newest_videos_of_every_channel(
+def test_reserve_stop_keeps_newest_videos_of_every_channel(
     service: SyncService,
     sessions: sessionmaker[Session],
     router: respx.Router,
@@ -198,25 +198,96 @@ def test_quota_stop_keeps_newest_videos_of_every_channel(
     fakes.mock_playlist(router, "UULFa", a_ids)
     fakes.mock_playlist(router, "UULFb", b_ids)
     fakes.mock_videos(router, [fakes.video_item(i) for i in a_ids + b_ids])
-    # Budget left: 8 units = pass 1 for both channels (2 + 2), then for UCa's full pass
-    # its 3 playlist pages and one batch of 50 details. The next call goes over budget.
-    yt._quota.record("other", 92)
+    # Budget 100, reserve 20%: whole catalogs only while less than 80 units are used.
+    # 75 used; pass 1 (both feeds, 30 ids) = 1 unit; UCa's catalog = 3 pages + 3 batches → 82.
+    yt.quota.record("other", 75)
 
-    with pytest.raises(QuotaBudgetExceededError):
-        service.sync_catalogs("schedule")
+    result = service.sync_catalogs("schedule")
 
-    assert set(_videos(sessions, "UCa")) == set(a_ids[:100])
-    assert set(_videos(sessions, "UCb")) == set(b_ids[:50])
-    assert service.pending_catalog_count() == 2
+    assert result.paused
+    assert set(_videos(sessions, "UCa")) == set(a_ids)
+    assert set(_videos(sessions, "UCb")) == set(b_ids[:15])  # in the feed already
+    assert service.pending_catalog_count() == 1
     run = service.last_run(KIND_CATALOG)
     assert run is not None
-    assert run.status == "error"
+    assert run.status == "ok"
+    assert "paused" in (run.summary or "")
+    assert not service.catalogs_due()  # waits for the next quota day
 
-    clock.advance(days=1)  # new quota day
+    clock.advance(days=1)
+    assert service.catalogs_due()
     result = service.sync_catalogs("schedule")
-    assert result.channels == 2
-    assert set(_videos(sessions, "UCa")) == set(a_ids)
+    assert not result.paused
     assert set(_videos(sessions, "UCb")) == set(b_ids)
+    assert service.pending_catalog_count() == 0
+
+
+def test_budget_stop_mid_catalog_keeps_what_was_fetched(
+    service: SyncService, sessions: sessionmaker[Session], router: respx.Router, yt: YouTubeClient
+) -> None:
+    ids = [f"a{i}" for i in range(600)]
+    _subscribe(sessions, "UCa")
+    fakes.mock_playlist(router, "UULFa", ids)
+    fakes.mock_videos(router, [fakes.video_item(i) for i in ids])
+    # 78 used: room for the catalog to start (< 80), then the hard budget (100) stops it.
+    # Pass 1: 1 unit (79). Pass 2: 12 pages (91), then 9 batches of 50 reach 100.
+    yt.quota.record("other", 78)
+    with pytest.raises(QuotaBudgetExceededError):
+        service.sync_catalogs("schedule")
+    assert len(_videos(sessions, "UCa")) == 15 + 9 * 50  # saved batch by batch
+    assert service.pending_catalog_count() == 1
+
+
+def test_first_pass_reads_rss_and_mixes_channels_in_one_batch(
+    service: SyncService, sessions: sessionmaker[Session], router: respx.Router
+) -> None:
+    channels = {c: [f"{c}-{i}" for i in range(15)] for c in ("UCa", "UCb", "UCc")}
+    _subscribe(sessions, *channels)
+    for c, ids in channels.items():
+        fakes.mock_playlist(router, "UULF" + c[2:], ids)
+    videos = fakes.mock_videos(
+        router, [fakes.video_item(i) for ids in channels.values() for i in ids]
+    )
+
+    result = service.sync_catalogs("manual")
+
+    assert result.videos_new == 45
+    # Pass 1: 45 ids from three free feeds = one videos.list call (it was 2 calls per channel).
+    # Pass 2: one playlist page per channel, nothing new to fetch.
+    assert videos.call_count == 1
+    assert result.units == 4
+    for c, ids in channels.items():
+        assert set(_videos(sessions, c)) == set(ids)
+
+
+def test_first_pass_falls_back_to_the_playlist_when_rss_fails(
+    service: SyncService, sessions: sessionmaker[Session], router: respx.Router
+) -> None:
+    _subscribe(sessions, "UCa")
+    playlist = fakes.mock_playlist(router, "UULFa", ["a1", "a2"])
+    fakes.mock_rss(router, "UULFa", httpx.Response(500))
+    fakes.mock_videos(router, [fakes.video_item(i) for i in ["a1", "a2"]])
+    assert service.sync_catalogs("manual").videos_new == 2
+    assert playlist.call_count == 2  # newest page for pass 1, then the full pass
+
+
+def test_catalog_cap_keeps_the_newest_videos(
+    sessions: sessionmaker[Session],
+    yt: YouTubeClient,
+    http: httpx.Client,
+    router: respx.Router,
+    clock: FakeClock,
+) -> None:
+    service = SyncService(sessions, yt, RssClient(http), SyncSettings(catalog_max_videos=60), clock)
+    ids = [f"a{i}" for i in range(120)]
+    _subscribe(sessions, "UCa")
+    playlist = fakes.mock_playlist(router, "UULFa", ids)
+    fakes.mock_videos(router, [fakes.video_item(i) for i in ids])
+
+    service.sync_catalogs("manual")
+
+    assert set(_videos(sessions, "UCa")) == set(ids[:60])
+    assert playlist.call_count == 2  # 2 pages of 50, not 3
     assert service.pending_catalog_count() == 0
 
 

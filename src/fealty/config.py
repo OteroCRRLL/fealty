@@ -73,6 +73,12 @@ class QuotaSettings(BaseModel):
     daily_budget: int = Field(default=8_000, gt=0, le=10_000)
     # Google resets the quota at midnight Pacific Time.
     reset_timezone: str = "America/Los_Angeles"
+    # Big downloads (whole catalogs, guests) stop when only this share of the daily budget is
+    # left, so new uploads and the 30-day refresh always have room.
+    reserve_share: float = Field(default=0.2, ge=0, lt=1)
+    # When Google says the project's quota is used up, wait until it resets plus a random delay
+    # of up to this many minutes, so the PCs sharing a project don't all retry at once.
+    resume_jitter_minutes: int = Field(default=60, ge=0)
 
 
 class SyncSettings(BaseModel):
@@ -80,6 +86,11 @@ class SyncSettings(BaseModel):
     rss_interval_minutes: float = Field(default=60.0, gt=0)
     # First catalog pass: this many newest videos per channel, before any full catalog.
     catalog_first_pass_videos: int = Field(default=50, gt=0)
+    # Keep at most this many newest videos per channel (0 = the whole catalog). Fewer stored
+    # videos means a cheaper download and a cheaper 30-day refresh.
+    catalog_max_videos: int = Field(default=0, ge=0)
+    # RSS feeds read at the same time on the first download.
+    rss_workers: int = Field(default=8, ge=1, le=32)
     scheduler_tick_seconds: float = Field(default=60.0, gt=0)
     http_timeout_seconds: float = Field(default=20.0, gt=0)
 

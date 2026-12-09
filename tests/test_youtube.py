@@ -75,9 +75,29 @@ def test_google_quota_error_is_specific(
 ) -> None:
     fakes.mock_token(router, fakes.token_ok())
     router.get(fakes.SUBSCRIPTIONS_URL).mock(return_value=fakes.api_error(403, "quotaExceeded"))
-    yt, _ = _client(google_settings, sessions, http, clock)
+    yt, quota = _client(google_settings, sessions, http, clock)
     with pytest.raises(QuotaExhaustedError):
         yt.get("subscriptions.list", {})
+    # The project's quota is used up: no more calls until Google resets it.
+    assert quota.paused_until is not None
+    assert quota.paused_until >= quota.next_reset()
+    with pytest.raises(QuotaBudgetExceededError):
+        yt.get("subscriptions.list", {})
+
+
+def test_rate_limit_is_not_a_daily_pause(
+    google_settings: Settings,
+    sessions: sessionmaker[Session],
+    http: httpx.Client,
+    router: respx.Router,
+    clock: FakeClock,
+) -> None:
+    fakes.mock_token(router, fakes.token_ok())
+    router.get(fakes.SUBSCRIPTIONS_URL).mock(return_value=fakes.api_error(403, "rateLimitExceeded"))
+    yt, quota = _client(google_settings, sessions, http, clock)
+    with pytest.raises(QuotaExhaustedError):
+        yt.get("subscriptions.list", {})
+    assert quota.paused_until is None  # too many calls per minute: try again later today
 
 
 def test_other_api_errors_keep_reason(

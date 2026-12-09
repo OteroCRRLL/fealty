@@ -133,6 +133,22 @@ Goal: useful, coherent, never invasive.
 
 Measured in Phase 2 (`docs/spikes.md`, spike 2): first full download of 36 channels / 47,630 videos = 1,976 units, ~9 min. Steady state: subscriptions + RSS cost ~4 units/day, plus 1 unit per channel with new uploads.
 
+**Protecting the quota (phase 11.1).** Needed before installs share one Google project:
+
+- **First pass from RSS.** A new channel's latest 15 long-form videos come from its free RSS feed (read 8 at a
+  time: the owner's 44 channels in 0.8 s instead of 17 s); their details are fetched 50 at a time *mixing
+  channels*, ~1 unit per 3 channels instead of 2 per channel. If a feed fails, that channel falls back to the
+  playlist's newest page.
+- **Daily reserve** (`quota.reserve_share`, 20%): whole catalogs and guests stop while only the reserve is left,
+  so new uploads and the 30-day refresh always have room; the catalog run ends "paused" (not an error) and goes on
+  another quota day.
+- **Pause when Google says the project's quota is used up** (`quotaExceeded`/`dailyLimitExceeded`, not the
+  per-minute `rateLimitExceeded`): no calls until the reset (midnight Pacific) plus a random 0–60 min
+  (`quota.resume_jitter_minutes`), so PCs sharing a project don't all retry at once. Kept in memory: a restart
+  tries once more.
+- **Per-channel cap** (`sync.catalog_max_videos`, 0 = all): keep only the newest N videos; fewer stored videos
+  make the download and the 30-day refresh cheaper. Off for your own project; meant for the shared one.
+
 ## 9. Security & privacy
 
 - Secrets (OAuth client id/secret, token-encryption key) only in `.env`, which is git-ignored. A `.env.example` holds placeholders.

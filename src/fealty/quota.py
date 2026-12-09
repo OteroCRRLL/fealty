@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, date
+import random
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -26,11 +27,17 @@ class QuotaTracker:
         session_factory: sessionmaker[Session],
         settings: QuotaSettings,
         clock: Clock = utcnow,
+        rng: random.Random | None = None,
     ) -> None:
         self._sessions = session_factory
         self._budget = settings.daily_budget
+        self._reserve_share = settings.reserve_share
+        self._jitter_minutes = settings.resume_jitter_minutes
         self._tz = ZoneInfo(settings.reset_timezone)
         self._clock = clock
+        self._rng = rng or random.Random()
+        # Set when Google itself says the project's quota is used up (naive UTC).
+        self._paused_until: datetime | None = None
 
     @property
     def budget(self) -> int:
@@ -56,7 +63,38 @@ class QuotaTracker:
             ).all()
         return {endpoint: units for endpoint, units in rows}
 
+    def next_reset(self) -> datetime:
+        """When Google resets the quota next (midnight in its timezone), as naive UTC."""
+        midnight = datetime.combine(self.quota_day() + timedelta(days=1), time(), self._tz)
+        return midnight.astimezone(UTC).replace(tzinfo=None)
+
+    def pause_until_reset(self) -> datetime:
+        """Google refused a call because the project's quota is used up: stop calling until it
+        resets, plus a random delay so the PCs sharing a project don't all retry at once."""
+        delay = timedelta(minutes=self._rng.uniform(0, self._jitter_minutes))
+        self._paused_until = self.next_reset() + delay
+        log.warning("google quota used up: paused", extra={"until": self._paused_until.isoformat()})
+        return self._paused_until
+
+    @property
+    def paused_until(self) -> datetime | None:
+        if self._paused_until is not None and self._clock() >= self._paused_until:
+            self._paused_until = None
+        return self._paused_until
+
+    def has_room_for_big_jobs(self) -> bool:
+        """Whole catalogs and guests leave ``reserve_share`` of the budget for daily work."""
+        if self.paused_until is not None:
+            return False
+        return self.used_today() < self._budget * (1 - self._reserve_share)
+
     def check(self, cost: int) -> None:
+        paused = self.paused_until
+        if paused is not None:
+            raise QuotaBudgetExceededError(
+                f"Google's quota for this project is used up; Fealty tries again after "
+                f"{paused:%Y-%m-%d %H:%M} UTC."
+            )
         used = self.used_today()
         if used + cost > self._budget:
             log.warning(

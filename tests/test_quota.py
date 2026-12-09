@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import random
 from datetime import date, datetime
 
 import pytest
@@ -51,3 +52,44 @@ def test_check_allows_exactly_reaching_budget(
     q = _tracker(sessions, clock, budget=3)
     q.record("videos.list", 2)
     q.check(1)  # 2 + 1 == budget: allowed
+
+
+def test_google_reset_is_midnight_pacific(sessions: sessionmaker[Session]) -> None:
+    clock = FakeClock(datetime(2026, 12, 5, 7, 30))  # Dec 4, 23:30 in California
+    assert _tracker(sessions, clock).next_reset() == datetime(2026, 12, 5, 8, 0)
+
+
+def test_pause_until_reset_with_a_random_delay(sessions: sessionmaker[Session]) -> None:
+    clock = FakeClock(datetime(2026, 12, 5, 12, 0))  # Dec 5, 04:00 in California
+    settings = QuotaSettings(daily_budget=100, resume_jitter_minutes=60)
+    q = QuotaTracker(sessions, settings, clock, rng=random.Random(1))
+    until = q.pause_until_reset()
+    assert datetime(2026, 12, 6, 8, 0) <= until <= datetime(2026, 12, 6, 9, 0)
+    assert q.paused_until == until
+    assert not q.has_room_for_big_jobs()
+    with pytest.raises(QuotaBudgetExceededError, match="used up"):
+        q.check(1)  # no call is even tried
+    clock.now = until
+    assert q.paused_until is None
+    q.check(1)
+
+
+def test_installs_sharing_a_project_resume_at_different_times(
+    sessions: sessionmaker[Session], clock: FakeClock
+) -> None:
+    times = {
+        QuotaTracker(sessions, QuotaSettings(), clock, rng=random.Random(seed)).pause_until_reset()
+        for seed in range(5)
+    }
+    assert len(times) == 5
+
+
+def test_room_for_big_jobs_keeps_the_reserve(
+    sessions: sessionmaker[Session], clock: FakeClock
+) -> None:
+    q = QuotaTracker(sessions, QuotaSettings(daily_budget=100, reserve_share=0.2), clock)
+    q.record("videos.list", 79)
+    assert q.has_room_for_big_jobs()
+    q.record("videos.list", 1)
+    assert not q.has_room_for_big_jobs()  # the last 20 units are for new uploads and refresh
+    q.check(20)  # ...which can still use them

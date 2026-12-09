@@ -34,6 +34,8 @@ KEY_ENDPOINTS = frozenset({"commentThreads.list", "comments.list"})
 REASON_NO_API_KEY = "noApiKey"
 
 _QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"}
+# The project's quota for the day is used up (not just too many calls per minute).
+_DAILY_QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded"}
 
 
 class YouTubeApiError(RuntimeError):
@@ -61,6 +63,10 @@ class YouTubeClient:
         self._quota = quota
         self.units_spent = 0  # Since this client was created; used to cost sync runs.
 
+    @property
+    def quota(self) -> QuotaTracker:
+        return self._quota
+
     def set_api_key(self, api_key: str) -> None:
         """Use a new API key from now on (saved on the Setup page)."""
         self._api_key = api_key
@@ -78,6 +84,8 @@ class YouTubeClient:
         if resp.status_code != 200:
             reason, message = _parse_error(resp)
             if resp.status_code == 403 and reason in _QUOTA_REASONS:
+                if reason in _DAILY_QUOTA_REASONS:
+                    self._quota.pause_until_reset()
                 raise QuotaExhaustedError(resp.status_code, reason, message)
             raise YouTubeApiError(resp.status_code, reason, message)
         return resp.json()

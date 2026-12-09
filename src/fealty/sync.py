@@ -8,6 +8,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any, TypeVar
@@ -77,13 +78,16 @@ class CatalogSyncResult:
     channels: int = 0
     videos_new: int = 0
     unavailable: int = 0
+    # Stopped to keep the quota reserve; it goes on another day.
+    paused: bool = False
     units: int = 0
     seconds: float = 0.0
 
     def summary(self) -> str:
+        paused = ", paused to keep the daily quota reserve" if self.paused else ""
         return (
             f"{self.channels} channels, {self.videos_new} videos "
-            f"({self.unavailable} unavailable), {self.units} units, {self.seconds:.1f}s"
+            f"({self.unavailable} unavailable){paused}, {self.units} units, {self.seconds:.1f}s"
         )
 
 
@@ -316,20 +320,65 @@ class SyncService:
     def pending_catalog_count(self) -> int:
         return len(self._active_channel_ids(catalog_synced=False))
 
+    def _has_room(self) -> bool:
+        return self._yt.quota.has_room_for_big_jobs()
+
     def _catalogs(self) -> CatalogSyncResult:
         pending = self._active_channel_ids(catalog_synced=False)
-        new = unavailable = 0
-        # Pass 1: the newest videos of every pending channel, so that if we run out of quota
-        # every channel is already in the feed and only old videos are missing.
+        # Pass 1: the newest videos of every new channel, so the feed works within minutes and,
+        # if we run out of quota, only old videos are missing.
+        new, unavailable = self._first_pass([c for c in pending if not self._known_ids(c)])
+        # Pass 2: the rest of each catalog, newest first, saved every 50 videos. Stops while
+        # the daily reserve is left; the scheduler goes on another day.
         for channel_id in pending:
-            if not self._known_ids(channel_id):
-                n, u = self._store_new_videos(channel_id, mode=MODE_RECENT)
-                new, unavailable = new + n, unavailable + u
-        # Pass 2: the rest of each catalog, newest first, saved every 50 videos.
-        for channel_id in pending:
+            if not self._has_room():
+                return CatalogSyncResult(len(pending), new, unavailable, paused=True)
             n, u = self._store_new_videos(channel_id, mode=MODE_FULL)
             new, unavailable = new + n, unavailable + u
         return CatalogSyncResult(channels=len(pending), videos_new=new, unavailable=unavailable)
+
+    def _rss_ids(self, channel_id: str) -> list[str] | None:
+        """The channel's latest long-form uploads from its free RSS feed (None if it failed)."""
+        try:
+            return self._rss.playlist_video_ids(long_form_playlist_id(channel_id))
+        except (httpx.HTTPError, ET.ParseError) as exc:
+            log.warning("rss read failed", extra={"channel_id": channel_id, "error": str(exc)})
+            return None
+
+    def _first_pass(self, channel_ids: list[str]) -> tuple[int, int]:
+        """Newest videos of new channels: ids from RSS (free), details in batches of 50 mixing
+        channels (~1 unit per 3 channels instead of 2 per channel through the playlist)."""
+        if not channel_ids:
+            return 0, 0
+        with ThreadPoolExecutor(max_workers=self._settings.rss_workers) as pool:
+            feeds = dict(zip(channel_ids, pool.map(self._rss_ids, channel_ids), strict=True))
+        owner = {vid: cid for cid, ids in feeds.items() if ids for vid in ids}
+        ids = list(owner)
+        new = unavailable = 0
+        for start in range(0, len(ids), MAX_RESULTS):
+            batch = ids[start : start + MAX_RESULTS]
+            details = fetch_video_details(self._yt, batch)
+            now = self._clock()
+            with self._sessions.begin() as s:
+                for channel_id in dict.fromkeys(owner[i] for i in batch):
+                    mine = [i for i in batch if owner[i] == channel_id]
+                    found = [details[i] for i in mine if i in details]
+                    missing = [i for i in mine if i not in details]
+                    new += upsert_videos(s, channel_id, found, now)
+                    store_unavailable(s, channel_id, missing, now)
+                    unavailable += len(missing)
+        with self._sessions.begin() as s:
+            for channel_id, feed in feeds.items():
+                if feed is not None:
+                    channel = s.get(Channel, channel_id)
+                    assert channel is not None
+                    channel.rss_checked_at = self._clock()
+        # RSS failed for these: take their newest videos from the playlist instead.
+        for channel_id in (c for c, feed in feeds.items() if feed is None):
+            n, u = self._store_new_videos(channel_id, mode=MODE_RECENT)
+            new, unavailable = new + n, unavailable + u
+        log.info("first pass", extra={"channels": len(channel_ids), "videos": len(ids)})
+        return new, unavailable
 
     def _known_ids(self, channel_id: str) -> set[str]:
         with self._sessions() as s:
@@ -356,7 +405,8 @@ class SyncService:
         elif mode == MODE_CATCH_UP:
             ids = list_playlist_video_ids(self._yt, playlist, stop_at=known)
         else:
-            ids = list_playlist_video_ids(self._yt, playlist)
+            cap = self._settings.catalog_max_videos
+            ids = list_playlist_video_ids(self._yt, playlist, limit=cap or None)
         to_fetch = [i for i in ids if i not in known]
 
         new = unavailable = 0
@@ -444,7 +494,13 @@ class SyncService:
 
     def catalogs_due(self) -> bool:
         # Retry pending channels after a failure, but not more often than the RSS interval.
-        return self.pending_catalog_count() > 0 and self._due(
+        # A channel never downloaded is always due (its first pass is cheap); finishing the
+        # whole catalogs waits while only the quota reserve is left.
+        pending = self._active_channel_ids(catalog_synced=False)
+        if not pending:
+            return False
+        first_pass = any(not self._known_ids(c) for c in pending)
+        return (first_pass or self._has_room()) and self._due(
             KIND_CATALOG, timedelta(minutes=self._settings.rss_interval_minutes)
         )
 
@@ -456,6 +512,8 @@ class SyncService:
             return False
         if self.pending_catalog_count() > 0:
             return False  # mentions come from the catalogs: wait until they are complete
+        if not self._has_room():
+            return False  # guests are extra: never from the reserve
         return self._due(KIND_GUESTS, timedelta(hours=self._guests.settings.interval_hours))
 
     def refresh_due(self) -> bool:
