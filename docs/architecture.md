@@ -250,6 +250,26 @@ First run opens it (the feed redirects there while Google isn't configured). It 
 - **Checks:** client ID and API key formats; redirect URI shown with a Copy button; connection status; "YouTube Data API enabled" from the last subscriptions sync (`accessNotConfigured` / `SERVICE_DISABLED` → link to enable it); "In production" is declared by the user (Google offers no way to read it), which writes `FEALTY_GOOGLE__TESTING_TOKEN_DAYS=0`; the API key is tested with `i18nRegions.list` (1 unit) and Google's reason (`API_KEY_INVALID`, `SERVICE_DISABLED`, `API_KEY_SERVICE_BLOCKED`) becomes a plain message. A refused key is not saved; one that couldn't be tested (no quota, no network) is.
 - **Protection:** the page writes secrets, so other websites must not be able to drive it from the browser. Requests must come with this computer's own `Host` (`127.0.0.1`/`localhost` + port; stops DNS rebinding), and every form carries a random token made at startup (stops cross-site form posts).
 
+## Web security (review before the public launch, 2026-12-09)
+
+- **Other websites can't give orders** (CSRF): `is_cross_site` in `web/app.py` refuses requests labelled by the
+  browser as coming from another site (`Sec-Fetch-Site`), except top-level GET navigations (links, Google's login
+  redirect); older browsers are checked by `Origin` on POSTs. Without it, any page could post a hidden form to
+  `127.0.0.1:8000` (disconnect Google, reset settings, spend quota with `<img>` tags).
+- **No framing:** `X-Frame-Options: DENY`, `frame-ancestors 'none'` and `nosniff` on every response, so a page
+  can't show Fealty in a frame and trick clicks on its token-protected buttons.
+- **PIN:** each attempt counts before the slow check (`Lockout.begin_attempt`), so parallel guesses can't slip in.
+- **Untrusted files:** the Takeout import reads at most `history_import.max_unzipped_mb` per file (zip bombs) and
+  turns absurdly nested JSON into a friendly error; the import's result is kept server-side, never taken from the
+  address. `.env` values must match their pattern exactly (`fullmatch`: no trailing newline).
+- **Installer:** never falls back to unreleased code when GitHub can't be asked; only uses GitHub's source ZIP
+  when a release has no `fealty.zip` (404), and then keeps the installed `shared-client.toml`.
+- **Many subscriptions:** one channel failing doesn't stop the catalog download of the others, and the 30-day
+  refresh runs while catalogs are still downloading (otherwise, with ~1,000 channels, first videos expired and were
+  downloaded again in a loop).
+- Known limits: the shared project's per-PC share is enforced by each copy (a modified copy could take more:
+  Google Cloud's per-user quota is the server-side cap); the lockout is global and in memory.
+
 ## Docker (`Dockerfile`, `compose.yaml`, guide in `docs/docker.md`)
 
 - The image holds the code and dependencies (`uv sync --frozen --no-dev`), runs as a non-root user and never

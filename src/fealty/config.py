@@ -241,6 +241,8 @@ class HistoryImportSettings(BaseModel):
 
     # Bigger files are refused: a Takeout with only "history" is a few MB; one with videos is GBs.
     max_file_mb: int = Field(default=100, ge=1, le=2000)
+    # Once unzipped: a tiny zip can unpack to GBs ("zip bomb") and freeze the PC.
+    max_unzipped_mb: int = Field(default=500, ge=1, le=10_000)
 
 
 class RemoteSettings(BaseModel):

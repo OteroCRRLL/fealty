@@ -117,6 +117,18 @@ class Lockout:
                 return None
             return self._failures[-1] + window
 
+    def begin_attempt(self) -> bool:
+        """Count an attempt *before* checking the PIN; False while locked. A right PIN then
+        calls succeeded(), which clears the count."""
+        with self._lock:
+            window = timedelta(minutes=self._settings.lockout_minutes)
+            now = self._clock()
+            self._failures = [t for t in self._failures if now - t < window]
+            if len(self._failures) >= self._settings.max_attempts:
+                return False
+            self._failures.append(now)
+            return True
+
     def failed(self) -> None:
         with self._lock:
             self._failures.append(self._clock())

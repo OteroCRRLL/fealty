@@ -33,7 +33,7 @@ from fealty.guests import GuestService, GuestSyncResult
 from fealty.models import DEFAULT_USER_ID, Channel, Subscription, SyncRun, Video
 from fealty.retention import RefreshResult, purge_expired, refresh
 from fealty.timeparse import parse_api_time
-from fealty.youtube import MAX_RESULTS, YouTubeClient
+from fealty.youtube import MAX_RESULTS, QuotaExhaustedError, YouTubeApiError, YouTubeClient
 
 log = logging.getLogger(__name__)
 
@@ -333,7 +333,17 @@ class SyncService:
         for channel_id in pending:
             if not self._has_room():
                 return CatalogSyncResult(len(pending), new, unavailable, paused=True)
-            n, u = self._store_new_videos(channel_id, mode=MODE_FULL)
+            try:
+                n, u = self._store_new_videos(channel_id, mode=MODE_FULL)
+            except QuotaExhaustedError:
+                raise
+            except YouTubeApiError as exc:
+                # One broken channel mustn't stop the others (it's tried again next time).
+                log.warning(
+                    "catalog download failed for a channel",
+                    extra={"channel_id": channel_id, "status": exc.status},
+                )
+                continue
             new, unavailable = new + n, unavailable + u
         return CatalogSyncResult(channels=len(pending), videos_new=new, unavailable=unavailable)
 
@@ -517,8 +527,8 @@ class SyncService:
         return self._due(KIND_GUESTS, timedelta(hours=self._guests.settings.interval_hours))
 
     def refresh_due(self) -> bool:
-        if self.pending_catalog_count() > 0:
-            return False  # catalogs first: they are fresh anyway
+        # Also while catalogs are still downloading: with ~1,000 channels that takes weeks, and
+        # the first videos would pass YouTube's 30 days. Only old data is re-read (cheap).
         return self._due(KIND_REFRESH, timedelta(hours=self._retention.refresh_interval_hours))
 
     def run_scheduled(self) -> None:

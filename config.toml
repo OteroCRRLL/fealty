@@ -86,6 +86,7 @@ page_size = 20  # Comments per page on the video page; each page costs 1 API uni
 [history_import]
 # Library → "Import your YouTube history" (Google Takeout). Bigger files are refused.
 max_file_mb = 100
+max_unzipped_mb = 500   # The same, once unzipped (protects against "zip bombs").
 
 [remote]
 # Opening Fealty from the phone (docs/phone.md). The PIN is set on the Settings page (saved in .env).

@@ -53,7 +53,7 @@ def _parse_time(value: object) -> datetime | None:
 def _from_json(text: str) -> list[WatchedEntry]:
     try:
         data = json.loads(text)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:  # RecursionError: absurdly nested JSON
         raise HistoryFileError("This JSON file can't be read.") from exc
     if not isinstance(data, list):
         raise HistoryFileError("This JSON file isn't a YouTube watch history.")
@@ -77,7 +77,7 @@ def _parse_text(name: str, text: str) -> list[WatchedEntry]:
     return _from_html(text)
 
 
-def _from_zip(data: bytes) -> list[WatchedEntry]:
+def _from_zip(data: bytes, max_unzipped_bytes: int) -> list[WatchedEntry]:
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as exc:
@@ -87,7 +87,12 @@ def _from_zip(data: bytes) -> list[WatchedEntry]:
         for info in archive.infolist():
             if info.is_dir() or not info.filename.lower().endswith(HISTORY_SUFFIXES):
                 continue
-            text = archive.read(info).decode("utf-8", errors="replace")
+            # Read at most the limit (the size in the zip's header could lie).
+            with archive.open(info) as member:
+                raw = member.read(max_unzipped_bytes + 1)
+            if len(raw) > max_unzipped_bytes:
+                raise HistoryFileError("This file is too big once unzipped.")
+            text = raw.decode("utf-8", errors="replace")
             try:
                 entries = _parse_text(info.filename, text)
             except HistoryFileError:
@@ -99,10 +104,10 @@ def _from_zip(data: bytes) -> list[WatchedEntry]:
     return best
 
 
-def parse_history(filename: str, data: bytes) -> list[WatchedEntry]:
+def parse_history(filename: str, data: bytes, max_unzipped_bytes: int) -> list[WatchedEntry]:
     """The watched videos in a Takeout zip, JSON or HTML file (newest date per video)."""
     if data[:4] == b"PK\x03\x04":
-        entries = _from_zip(data)
+        entries = _from_zip(data, max_unzipped_bytes)
     elif filename.lower().endswith(HISTORY_SUFFIXES):
         entries = _parse_text(filename, data.decode("utf-8", errors="replace"))
     else:

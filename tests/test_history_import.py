@@ -20,6 +20,8 @@ from fealty.models import Channel, Subscription, Video, VideoState
 from fealty.web.app import create_app
 from tests.conftest import LOCAL, FakeClock
 
+LIMIT = 10 * 1024 * 1024  # bytes once unzipped
+
 # Ids are 11 characters, like YouTube's.
 A, B, C, OTHER = "aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "zzzzzzzzzzz"
 
@@ -80,7 +82,8 @@ def _zip(files: dict[str, bytes]) -> bytes:
 
 def test_json_history() -> None:
     entries = {
-        e.video_id: e.watched_at for e in parse_history("watch-history.json", _json_history())
+        e.video_id: e.watched_at
+        for e in parse_history("watch-history.json", _json_history(), LIMIT)
     }
     assert entries == {
         A: datetime(2026, 11, 30, 20, 15, 0, 123000),
@@ -90,7 +93,7 @@ def test_json_history() -> None:
 
 
 def test_html_history_has_ids_without_dates() -> None:
-    entries = parse_history("watch-history.html", _html_history())
+    entries = parse_history("watch-history.html", _html_history(), LIMIT)
     assert {e.video_id for e in entries} == {A, C}
     assert all(e.watched_at is None for e in entries)
 
@@ -108,7 +111,7 @@ def test_takeout_zip_with_translated_names() -> None:
             "Takeout/archivo_browser.html": b"<html>Takeout</html>",
         }
     )
-    assert {e.video_id for e in parse_history("takeout-2026.zip", data)} == {A, B, OTHER}
+    assert {e.video_id for e in parse_history("takeout-2026.zip", data, LIMIT)} == {A, B, OTHER}
 
 
 @pytest.mark.parametrize(
@@ -124,7 +127,7 @@ def test_takeout_zip_with_translated_names() -> None:
 )
 def test_files_that_are_not_a_history(name: str, data: bytes) -> None:
     with pytest.raises(HistoryFileError):
-        parse_history(name, data)
+        parse_history(name, data, LIMIT)
 
 
 # --- marking videos -------------------------------------------------------------------------

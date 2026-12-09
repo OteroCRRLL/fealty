@@ -85,7 +85,10 @@ def fetch_latest_release(http: httpx.Client, repo: str) -> Release | None:
         return None
     resp.raise_for_status()
     body = resp.json()
-    return Release(tag=str(body["tag_name"]), url=str(body["html_url"]))
+    url = str(body["html_url"])
+    if not url.startswith(f"https://github.com/{repo}/"):
+        url = f"https://github.com/{repo}/releases"  # only ever link to the real release page
+    return Release(tag=str(body["tag_name"]), url=url)
 
 
 class UpdateChecker:

@@ -9,7 +9,7 @@ import mimetypes
 import re
 import secrets
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, Form, Request, Response, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import SecretStr
@@ -197,6 +197,36 @@ class GoogleServices:
     credentials: Credentials
     youtube: YouTubeClient
     sync: SyncService
+
+
+# Import results waiting to be shown (normally one).
+MAX_PENDING_DETAILS = 20
+# Requests that only read. Anything else changes something and must come from Fealty's own pages.
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+# Sent on every page: no other website may show Fealty inside a frame (to trick clicks on it).
+SECURITY_HEADERS = {
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+def is_cross_site(method: str, headers: Mapping[str, str]) -> bool:
+    """True for a request another website made the browser send (CSRF).
+
+    Fealty trusts the browser on this computer, so without this any page you visit could post
+    a hidden form to 127.0.0.1 (say, to disconnect Google). Browsers label every request with
+    where it comes from (``Sec-Fetch-Site``); older ones send ``Origin`` with forms.
+    """
+    site = headers.get("sec-fetch-site")
+    if site in ("cross-site", "same-site"):
+        # A link or a redirect from another site (Google's login) may open a page; forms,
+        # images and scripts from it may not (images could spend quota: /watch/<id>/stats).
+        return not (method in SAFE_METHODS and headers.get("sec-fetch-mode") == "navigate")
+    origin = headers.get("origin")
+    if method not in SAFE_METHODS and origin is not None:
+        return origin == "null" or urlsplit(origin).netloc != headers.get("host", "")
+    return False
 
 
 def _on_shared_quota(settings: Settings) -> bool:
@@ -506,6 +536,23 @@ def create_app(
         if path.startswith(pc_only):
             return templates.TemplateResponse(request, "pc_only.html", {}, status_code=403)
         return await call_next(request)
+
+    @app.middleware("http")
+    async def same_site_only(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if is_cross_site(request.method, request.headers):
+            log.warning(
+                "cross-site request refused",
+                extra={"method": request.method, "path": request.url.path},
+            )
+            return PlainTextResponse(
+                "Refused: this request came from another website.", status_code=403
+            )
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        return response
 
     @app.middleware("http")
     async def log_requests(
@@ -920,7 +967,12 @@ def create_app(
         if len(data) > limit:
             return library_redirect("import_too_big")
         try:
-            entries = await asyncio.to_thread(parse_history, file.filename or "", data)
+            entries = await asyncio.to_thread(
+                parse_history,
+                file.filename or "",
+                data,
+                settings.history_import.max_unzipped_mb * 1024 * 1024,
+            )
         except HistoryFileError as exc:
             log.info("history import refused", extra={"reason": str(exc)})
             return library_redirect("import_failed", detail=str(exc))
@@ -938,17 +990,27 @@ def create_app(
         count = library.undo_import()
         return library_redirect("import_undone", detail=f"{count} videos unmarked.")
 
+    # The import's result, kept here and shown once: text in the address could be anyone's
+    # (a link to /library?…=<fake message> would show it as Fealty's own).
+    import_details: dict[str, str] = {}
+
     def library_redirect(notice: str, detail: str | None = None) -> RedirectResponse:
-        query = {"notice": notice, **({"imported": detail} if detail else {})}
+        query = {"notice": notice}
+        if detail:
+            if len(import_details) >= MAX_PENDING_DETAILS:
+                import_details.clear()
+            key = secrets.token_urlsafe(8)
+            import_details[key] = detail
+            query["detail"] = key
         return RedirectResponse(f"/library?{urlencode(query)}#import", status_code=303)
 
     @app.get("/library", response_class=HTMLResponse)
     def library_page(
-        request: Request, notice: str | None = None, imported: str | None = None
+        request: Request, notice: str | None = None, detail: str | None = None
     ) -> HTMLResponse:
         context = {
             "notice": NOTICES.get(notice or ""),
-            "imported": imported,
+            "imported": import_details.pop(detail, None) if detail else None,
             "history": {
                 "local": request_is_local(request),
                 "token": setup_token,
@@ -1272,10 +1334,11 @@ def create_app(
         request: Request, pin: Annotated[str, Form()] = "", next: Annotated[str, Form()] = "/"
     ) -> Response:
         stored = remote_pin_hash()
-        if stored is None or lockout.locked_until() is not None:
+        # The attempt counts before the (slow) check, so parallel guesses can't all slip in.
+        if stored is None or not lockout.begin_attempt():
             return pin_page(request, next, status_code=403)
         if not verify_pin(pin, stored):
-            lockout.failed()
+            log.warning("wrong PIN for remote access")
             return pin_page(request, next, "Wrong PIN.", status_code=401)
         lockout.succeeded()
         token = remote_sessions.create(device_label(request.headers.get("user-agent", "")))

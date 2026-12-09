@@ -65,7 +65,7 @@ REASONS_QUOTA = ("quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded")
 def client_id_problem(value: str) -> str | None:
     if not value:
         return "Paste the Client ID."
-    if not CLIENT_ID_RE.match(value):
+    if not CLIENT_ID_RE.fullmatch(value):
         return "That doesn't look like a Client ID: it ends in .apps.googleusercontent.com."
     return None
 
@@ -73,7 +73,7 @@ def client_id_problem(value: str) -> str | None:
 def client_secret_problem(value: str) -> str | None:
     if not value:
         return "Paste the Client secret."
-    if not _PLAIN_RE.match(value):
+    if not _PLAIN_RE.fullmatch(value):
         return "That doesn't look like a Client secret: copy it again, without spaces."
     return None
 
@@ -81,7 +81,7 @@ def client_secret_problem(value: str) -> str | None:
 def api_key_problem(value: str) -> str | None:
     if not value:
         return "Paste the API key."
-    if not API_KEY_RE.match(value):
+    if not API_KEY_RE.fullmatch(value):
         return "That doesn't look like an API key: it starts with AIza and has 39 characters."
     return None
 
@@ -105,7 +105,7 @@ def update_env_file(path: Path, values: Mapping[str, str | None]) -> None:
     Written to a temporary file first and then swapped in, so a crash can't leave half a file.
     """
     for key, value in values.items():
-        if value is not None and not _PLAIN_RE.match(value):
+        if value is not None and not _PLAIN_RE.fullmatch(value):
             raise ValueError(f"unsafe value for {key}")
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     if not lines:

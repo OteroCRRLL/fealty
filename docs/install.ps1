@@ -87,7 +87,8 @@ if (-not $ref) {
             -Headers @{ "User-Agent" = "fealty-installer"; "Accept" = "application/vnd.github+json" }
         $ref = $release.tag_name
     } catch {
-        $ref = "main"  # no release published yet
+        # Never fall back to unreleased code: that's what a busy GitHub (rate limit) would cause.
+        Stop-Install "Couldn't ask GitHub for the latest version (no internet, or GitHub is busy). Try again in a few minutes."
     }
 }
 
@@ -102,6 +103,11 @@ try {
     try {
         Invoke-WebRequest -Uri "https://github.com/$repo/releases/download/$ref/fealty.zip" -OutFile $zip -UseBasicParsing
     } catch {
+        # Only when there's no fealty.zip (a branch, or a release older than 0.3): any other
+        # error stops, because GitHub's source ZIP lacks the one-click Google login.
+        $status = 0
+        if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+        if ($status -ne 404) { Stop-Install "The download failed. Check your connection and try again." }
         Invoke-WebRequest -Uri "https://github.com/$repo/archive/$ref.zip" -OutFile $zip -UseBasicParsing
     }
     Expand-Archive -Path $zip -DestinationPath $tmp
@@ -109,8 +115,11 @@ try {
     if (-not (Test-Path (Join-Path $source.FullName "pyproject.toml"))) { Stop-Install "The download looks wrong." }
 
     New-Item -ItemType Directory -Force $dir | Out-Null
-    # Mirror the code, but never touch the user's own files.
-    robocopy $source.FullName $dir /MIR /NFL /NDL /NJH /NJS /NP /XD data logs .venv /XF .env | Out-Null
+    # Mirror the code, but never touch the user's own files. A download without Fealty's shared
+    # Google client (a branch) keeps the one already installed.
+    $keep = @(".env")
+    if (-not (Test-Path (Join-Path $source.FullName "shared-client.toml"))) { $keep += "shared-client.toml" }
+    robocopy $source.FullName $dir /MIR /NFL /NDL /NJH /NJS /NP /XD data logs .venv /XF @keep | Out-Null
     if ($LASTEXITCODE -ge 8) { Stop-Install "Copying the files failed (robocopy code $LASTEXITCODE)." }
     $global:LASTEXITCODE = 0
 } finally {
