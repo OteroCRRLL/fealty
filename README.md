@@ -33,10 +33,9 @@ the other way round:
 
 ## Getting started
 
-You need Windows and a Google account. Setup takes about 2 minutes.
-(Linux, macOS or a home server? Use [Docker](docs/docker.md).)
+You need a Google account. Setup takes about 2 minutes: no Google Cloud project needed.
 
-1. **Install:** open PowerShell, paste this line and press Enter:
+1. **Install (Windows):** open PowerShell, paste this line and press Enter:
 
    ```
    powershell -ExecutionPolicy Bypass -c "irm https://oterocrrll.github.io/fealty/install.ps1 | iex"
@@ -47,18 +46,16 @@ You need Windows and a Google account. Setup takes about 2 minutes.
    **Setup page**. Run it again to update: `.env`, `data\` and `logs\` are kept.
    ([The script](docs/install.ps1); options: `FEALTY_INSTALL_DIR`, `FEALTY_INSTALL_REF`.)
 
-2. **Or by hand** (any system with [uv](https://docs.astral.sh/uv/)):
+   **Linux, macOS or a home server:** use [Docker](docs/docker.md) (`docker compose up -d` in the
+   folder of the release zip).
 
-   ```
-   git clone https://github.com/OteroCRRLL/fealty.git
-   cd fealty
-   uv sync
-   uv run fealty
-   ```
+   **By hand** (any system with [uv](https://docs.astral.sh/uv/)): download `fealty.zip` from the
+   [latest release](https://github.com/OteroCRRLL/fealty/releases/latest), unzip it, and in that
+   folder run `uv sync` and `uv run fealty`, then open http://127.0.0.1:8000. Use the release zip,
+   not a `git clone`: only the release includes Fealty's shared Google client (the one-click
+   login); a clone needs [your own Google project](docs/setup-google.md).
 
-   Open http://127.0.0.1:8000. The first time, Fealty opens its **Setup page**.
-
-3. **Connect your Google account:** press **Connect with Google** on the Setup page and allow
+2. **Connect your Google account:** press **Connect with Google** on the Setup page and allow
    "View your YouTube account" (read only). Google warns that the app isn't verified yet: choose
    **Advanced → Go to Fealty**. Your newest videos show up within a minute; older ones keep
    arriving in the background.
@@ -105,13 +102,16 @@ Everything else is configured in `config.toml`.
 - **Quota:** YouTube gives each Google project 10,000 free API units a day. With the shared project
   each PC uses up to 1,000 a day; with your own, up to 8,000 (configurable). Fealty shows what it has
   used, and if the quota runs out it waits for the next day: the feed keeps working meanwhile.
-- **Comments** need an extra, optional API key: see step 7 of the setup guide.
+- **Your own API key (optional):** shows the comments of videos and, with the shared project, gives
+  your PC its own quota (whole catalogs, no waiting). The Setup page explains it; about 5 minutes.
 - **30-day limit:** YouTube's rules let apps keep video details for 30 days at most, so Fealty
   quietly re-reads them in small batches (about 50 units a day). If Fealty can't reach YouTube for
   30 days, it deletes those details and downloads them again when you reconnect.
 - **Port 8000 taken?** Fealty runs at `http://127.0.0.1:8000`. If another program already uses that
   port, the installer picks a free one for a new copy (8001, …) and the Setup page shows the right
   address for Google. If it happens later, the desktop shortcut tells you which line to add to `.env`.
+- **Docker:** see [docs/docker.md](docs/docker.md), also for running Fealty on a home server and
+  logging in from another computer.
 - **On your phone:** set a PIN in Settings and follow [docs/phone.md](docs/phone.md) (Tailscale,
   free; the PC stays on with Fealty open).
 - Fealty is a personal project, not affiliated with YouTube or Google.

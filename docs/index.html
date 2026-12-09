@@ -29,14 +29,14 @@
       <a class="button ghost" href="https://github.com/OteroCRRLL/fealty">Source code</a>
     </div>
 
-    <h2 id="install">Install (Windows)</h2>
+    <h2 id="install">Install (Windows, about 2 minutes)</h2>
     <p>Open <strong>PowerShell</strong> (Start menu → type "PowerShell"), paste this line and press Enter:</p>
     <pre class="install"><code>powershell -ExecutionPolicy Bypass -c "irm https://oterocrrll.github.io/fealty/install.ps1 | iex"</code></pre>
     <p class="muted">
       It installs <a href="https://docs.astral.sh/uv/">uv</a> (which brings Python), downloads Fealty into your user
-      folder, creates a desktop shortcut and opens Fealty's Setup page. Then connect your Google account following the
-      <a href="https://github.com/OteroCRRLL/fealty/blob/main/docs/setup-google.md">setup guide</a> (about 15 minutes,
-      once). Run the same line again to update: your data is kept.
+      folder, creates a desktop shortcut and opens Fealty's Setup page. There, press <strong>Connect with Google</strong>
+      and you're done: no Google Cloud project to create. Fealty updates itself from its Status page.
+      Linux, macOS or a home server? Use <a href="https://github.com/OteroCRRLL/fealty/blob/main/docs/docker.md">Docker</a>.
       <a href="https://github.com/OteroCRRLL/fealty/blob/main/docs/install.ps1">Read the script</a> before running it,
       if you like.
     </p>
@@ -53,14 +53,17 @@
       <li><strong>Only your subscriptions</strong>, kept in sync with your YouTube account.</li>
       <li><strong>Fair and random</strong>: new uploads get a share of every feed, older videos still turn up.</li>
       <li><strong>No Shorts.</strong> Videos you watched or hid don't come back.</li>
+      <li><strong>Newest</strong>: every upload from your subscriptions in order, when you'd rather not miss anything.</li>
+      <li>Import your YouTube watch history, so videos you already saw never show up.</li>
       <li>Continue watching, watch later, filters, likes and comments (read-only).</li>
     </ul>
 
     <h2>Your data</h2>
     <p>
-      There is no Fealty server and no account to create. Each person runs their own copy and connects it to
-      <strong>their own</strong> Google Cloud project. Fealty only asks Google for <em>read-only</em> access to your
-      YouTube account, keeps what it reads on your computer, and never sends it to the authors or anyone else.
+      There is no Fealty server and no account to create. Each person runs their own copy, which logs in through
+      Fealty's shared Google project (or a project of your own, if you prefer). Fealty only asks Google for
+      <em>read-only</em> access to your YouTube account, keeps what it reads on your computer, and never sends it to
+      the authors or anyone else. Only YouTube's daily quota is shared between users.
       Details in the <a href="privacy.html">privacy policy</a>.
     </p>
 
