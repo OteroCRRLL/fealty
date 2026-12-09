@@ -19,6 +19,8 @@ redirect_path = "/auth/callback"   # Must match the redirect URI registered in G
 testing_token_days = 7  # OAuth app in Testing mode: Google asks to log in again every 7 days (0 = published).
 
 [quota]
+sidebar_from_share = 0.8                 # The sidebar shows the quota only from 80% of the budget...
+always_show = false                      # ...or always (Settings → Quota).
 daily_budget = 8_000                     # Of Google's free 10,000 units/day.
 reset_timezone = "America/Los_Angeles"   # Google resets the quota at midnight Pacific Time.
 reserve_share = 0.2                      # Catalogs and guests stop with 20% of the budget left.

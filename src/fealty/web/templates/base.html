@@ -91,10 +91,12 @@
           </a>
         {% endif %}
         <div class="label">
+          {% if sb.show_quota %}
           <div class="quota" title="YouTube API units used today (resets at midnight Pacific Time)">
             <span>Quota</span><span>{{ sb.quota_used }} / {{ sb.quota_budget }}</span>
           </div>
           <div class="bar"><span style="width: {{ [100 * sb.quota_used / (sb.quota_budget or 1), 100] | min | round(1) }}%"></span></div>
+          {% endif %}
           {% if sb.quota_paused_until or sb.quota_full %}
             <div class="quota-note small" role="status">
               {% if sb.quota_paused_until %}

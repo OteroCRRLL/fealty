@@ -388,6 +388,10 @@ def create_app(
             # Google said the project's quota is used up, or this PC used its budget for today.
             "quota_paused_until": quota.paused_until,
             "quota_full": used >= quota.budget,
+            # Only near the limit (or when it's used up), unless always on in Settings.
+            "show_quota": settings.quota.always_show
+            or used >= quota.budget * settings.quota.sidebar_from_share
+            or quota.paused_until is not None,
             "quota_resets_at": quota.next_reset(),
             "on_shared_quota": _on_shared_quota(settings),
             "last_sync": max(finished) if finished else None,

@@ -113,6 +113,11 @@ class GoogleSettings(BaseModel):
 
 
 class QuotaSettings(BaseModel):
+    # The sidebar shows the quota only from this share of the daily budget (it means nothing
+    # to most people until it runs out)...
+    sidebar_from_share: float = Field(default=0.8, ge=0, le=1)
+    # ...or always (Settings page).
+    always_show: bool = False
     # Google gives 10,000 units/day; we stop earlier to keep headroom.
     daily_budget: int = Field(default=8_000, gt=0, le=10_000)
     # Google resets the quota at midnight Pacific Time.

@@ -19,6 +19,7 @@ def test_parse_form_handles_percentages_and_commas() -> None:
         "feed": {"size": 30, "fresh_share": 0.25},
         "player": {"watched_threshold": 0.805},
         # An unticked checkbox is missing from the form: it means "off".
+        "quota": {"always_show": False},
         "updates": {"check": False},
     }
     assert isinstance(changes["feed"]["size"], int)

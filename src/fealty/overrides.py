@@ -84,6 +84,13 @@ EDITABLE: tuple[EditableField, ...] = (
         percent=True,
     ),
     EditableField(
+        "quota",
+        "always_show",
+        "Always show the quota",
+        "Show YouTube's daily quota in the sidebar all the time, not only near the limit.",
+        boolean=True,
+    ),
+    EditableField(
         "updates",
         "check",
         "Check for updates",

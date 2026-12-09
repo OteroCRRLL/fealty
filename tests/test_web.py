@@ -483,7 +483,6 @@ def test_sidebar_on_every_page(client: TestClient, router: respx.Router) -> None
         assert 'class="sidebar"' in page, path
         assert f'class="side-link" href="{path}" title=' in page, path
         assert 'data-channel="UC1"' in page, path  # the channel list
-        assert "Quota" in page, path
         # YouTube's policies: the privacy policy is reachable from every page.
         assert 'href="https://oterocrrll.github.io/fealty/privacy.html"' in page, path
         # On phones the sidebar is a drawer, opened by the menu button over a backdrop.
@@ -617,3 +616,21 @@ def test_newest_page(settings: Settings, sessions: sessionmaker[Session], clock:
         assert page.index("Fresh upload") < page.index("Older upload")
         assert 'href="/newest"' in client.get("/").text  # in the sidebar
         assert "Chan One" in client.get("/newest?channel=UC1").text
+
+
+def test_the_quota_only_shows_near_the_limit(client: TestClient, router: respx.Router) -> None:
+    """Most people don't need the quota: it shows from 80% of the daily budget (or when Google
+    says it's used up), unless "Always show the quota" is on."""
+    fakes.mock_subscriptions(router, [[]])
+    _login(client, router)
+    quota = client.app.state.google.youtube.quota  # type: ignore[attr-defined]
+    assert 'class="quota"' not in client.get("/library").text
+    quota.record("videos.list", int(quota.budget * 0.8) - quota.used_today())
+    assert 'class="quota"' in client.get("/library").text
+
+
+def test_the_quota_can_always_show(client: TestClient, router: respx.Router) -> None:
+    fakes.mock_subscriptions(router, [[]])
+    _login(client, router)
+    client.app.state.settings.quota.always_show = True  # type: ignore[attr-defined]
+    assert 'class="quota"' in client.get("/library").text
