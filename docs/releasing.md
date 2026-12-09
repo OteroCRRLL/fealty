@@ -25,6 +25,27 @@ New installs also take the latest release (or `main` while none exists).
    build without it. If it's lost: Google Cloud (Fealty's Gmail) → Clients → Fealty desktop → add a
    new secret.
 
+## Release notes
+
+Add the version to the top of [`CHANGELOG.md`](../CHANGELOG.md) in the same commit as the version
+bump, and use the same text as the release notes, with this shape:
+
+```
+<One sentence: what this version is about.> (+ "Updating is recommended for everyone." for fixes)
+
+### New        (features)
+### Improved   (changes to what exists)
+### Fixed      (bugs)
+### Security   (only if there is something)
+
+**Updating:** press **Update** on the "Status & channels" page.
+
+**Full changelog:** https://github.com/OteroCRRLL/fealty/compare/vPREVIOUS...vNEW
+```
+
+Leave out the sections with nothing in them. Write for users, not developers: what they'll
+notice, not how it was done. Big releases get the demo GIF at the top.
+
 ## How many downloads
 
 GitHub counts downloads of `fealty.zip` per release: new installs plus updates made with the

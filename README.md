@@ -1,5 +1,10 @@
 # Fealty
 
+[![Latest release](https://img.shields.io/github/v/release/OteroCRRLL/fealty?color=8b3fe0&label=release)](https://github.com/OteroCRRLL/fealty/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/OteroCRRLL/fealty/total?color=8b3fe0)](https://github.com/OteroCRRLL/fealty/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-8b3fe0)](LICENSE)
+[![Windows · Docker](https://img.shields.io/badge/runs_on-Windows_·_Docker-555)](#getting-started)
+
 **A loyal player for your YouTube subscriptions: only the channels you follow, shuffled fairly,
 no Shorts, no algorithm.**
 
@@ -129,6 +134,7 @@ uv run ruff format .   # format
 - Architecture: [docs/architecture.md](docs/architecture.md)
 - Plan: [docs/plan.md](docs/plan.md)
 - Status and decisions: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)
+- What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 ## License
 
